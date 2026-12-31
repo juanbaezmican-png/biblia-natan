@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="iconos/icono-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Inter:wght@400;600&display=swap">
-<link rel="stylesheet" href="estilos.css?v=25">
+<link rel="stylesheet" href="estilos.css?v=26">
 </head>
 <body>
 <!--
@@ -166,6 +166,110 @@
       </form>
     </div>
 
+  </section>
+
+  <!-- ======== VISTA: LIBROS (PDF) ======== -->
+  <section id="vista-libros" class="vista" hidden>
+    <div id="lib-estante">
+      <h2 id="titulo-libros" tabindex="-1">Libros</h2>
+      <p class="ayuda">Añade un PDF y léelo por capítulos, con notas, subrayados y marcadores. Los libros se quedan solo en este dispositivo.</p>
+      <div class="fila acciones"><button type="button" id="lib-anadir" class="principal">Añadir un PDF</button></div>
+      <input type="file" id="lib-archivo" accept="application/pdf,.pdf" multiple hidden>
+      <p id="lib-estado" class="ayuda" aria-live="polite"></p>
+      <form id="lib-form-clave" class="panel-filtros" hidden>
+        <label for="lib-clave">Contraseña del PDF</label>
+        <input id="lib-clave" type="password" autocomplete="off" enterkeyhint="go">
+        <div class="fila acciones"><button type="submit" class="principal">Abrir</button><button type="button" id="lib-clave-no">Cancelar</button></div>
+      </form>
+      <p id="lib-resumen" class="ayuda"></p>
+      <ul id="lib-lista" class="lista-marcas"></ul>
+    </div>
+
+    <div id="lib-libro" hidden>
+      <button type="button" id="lib-volver" class="btn-seleccionar">Volver a mis libros</button>
+      <h2 id="lib-titulo" tabindex="-1"></h2>
+      <div class="fila lib-botones">
+        <button type="button" id="lib-btn-indice" aria-expanded="false">Índice</button>
+        <button type="button" id="lib-btn-buscador" aria-expanded="false">Página o palabra</button>
+        <button type="button" id="lib-btn-marcas" aria-expanded="false">Mis marcas</button>
+        <button type="button" id="lib-btn-mas" aria-expanded="false">Más</button>
+      </div>
+
+      <div id="lib-panel-indice" class="lib-panel" hidden>
+        <h3>Índice</h3>
+        <p id="lib-resumen-indice" class="ayuda"></p>
+        <ul id="lib-indice" class="lista-marcas"></ul>
+      </div>
+
+      <div id="lib-panel-buscador" class="lib-panel" hidden>
+        <form id="lib-form-pagina">
+          <label for="lib-pagina">Ir a la página</label>
+          <div class="fila"><input id="lib-pagina" type="text" autocomplete="off" autocapitalize="off" enterkeyhint="go"><button type="submit">Ir</button></div>
+        </form>
+        <form id="lib-form-buscar">
+          <label for="lib-buscar">Buscar en este libro</label>
+          <div class="fila"><input id="lib-buscar" type="text" autocomplete="off" enterkeyhint="search"><button type="submit">Buscar</button></div>
+        </form>
+        <p id="lib-resumen-buscar" class="ayuda" tabindex="-1"></p>
+        <ul id="lib-resultados" class="lista-marcas"></ul>
+      </div>
+
+      <div id="lib-panel-marcas" class="lib-panel" hidden>
+        <h3>Mis marcas</h3>
+        <div class="rango">
+          <div><label for="lib-ver">Ver</label><select id="lib-ver"><option value="todo">Todo</option><option value="marcador">Marcadores</option><option value="nota">Notas</option><option value="subrayado">Subrayados</option></select></div>
+          <div><label for="lib-orden">Orden</label><select id="lib-orden"><option value="libro">Del libro</option><option value="recientes">Recientes</option><option value="alfabetico">Alfabético</option></select></div>
+        </div>
+        <p id="lib-resumen-marcas" class="ayuda" aria-live="polite"></p>
+        <ul id="lib-lista-marcas" class="lista-marcas"></ul>
+        <button type="button" id="lib-compartir-marcas">Compartir esta lista</button>
+      </div>
+
+      <div id="lib-panel-mas" class="lib-panel" hidden>
+        <form id="lib-form-nombre">
+          <label for="lib-nombre">Nombre del libro</label>
+          <div class="fila"><input id="lib-nombre" type="text" autocomplete="off" enterkeyhint="done"><button type="submit">Cambiar</button></div>
+        </form>
+        <button type="button" id="lib-quitar">Quitar este libro</button>
+        <div id="lib-seguro" hidden>
+          <p id="lib-pregunta" tabindex="-1"></p>
+          <div class="fila"><button type="button" id="lib-quitar-si" class="principal">Quitar</button><button type="button" id="lib-quitar-no">Cancelar</button></div>
+        </div>
+      </div>
+
+      <div class="lectura">
+        <h2 id="lib-parte" tabindex="-1"></h2>
+        <div id="lib-parrafos"></div>
+      </div>
+      <div class="pasar" id="lib-pasar">
+        <button type="button" id="lib-anterior">Anterior</button>
+        <button type="button" id="lib-siguiente" class="principal">Siguiente</button>
+      </div>
+      <div id="lib-barra" class="barra-seleccion" hidden>
+        <p id="lib-cuenta" class="cuenta-seleccion"></p>
+        <button type="button" id="lib-abrir-opciones" class="principal">Opciones</button>
+        <button type="button" id="lib-quitar-seleccion">Quitar selección</button>
+      </div>
+      <div id="lib-opciones" class="panel-opciones" hidden>
+        <form id="lib-op-form">
+          <h2 id="lib-op-titulo" tabindex="-1"></h2>
+          <p id="lib-op-texto" class="dlg-texto"></p>
+          <label id="lib-op-rotulo" for="lib-op-nota" aria-hidden="true">Nota</label>
+          <textarea id="lib-op-nota" rows="4"></textarea>
+          <fieldset id="lib-op-subrayado">
+            <legend>Subrayado</legend>
+            <div id="lib-op-colores" class="colores"></div>
+          </fieldset>
+          <div class="fila">
+            <button type="button" id="lib-op-marcador">Poner marcador</button>
+            <button type="button" id="lib-op-copiar">Copiar</button>
+            <button type="button" id="lib-op-compartir">Compartir</button>
+          </div>
+          <p class="ayuda">Los cambios se guardan solos.</p>
+          <div class="fila acciones"><button type="button" id="lib-op-listo" class="principal">Listo</button></div>
+        </form>
+      </div>
+    </div>
   </section>
 
   <!-- ======== VISTA: AJUSTES ======== -->
@@ -401,6 +505,7 @@
   <button type="button" id="nav-subrayados" data-vista="subrayados"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M14.5 4.5l5 5L11 18H6v-5z"/></svg><span>Subrayados</span></button>
   <button type="button" id="nav-etiquetas" data-vista="etiquetas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span>Etiquetas</span></button>
   <button type="button" id="nav-guardados" data-vista="guardados"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg><span>Guardados</span></button>
+  <button type="button" id="nav-libros" data-vista="libros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4v16H5zM9 4h4v16H9z"/><path d="M13.5 5.2l3.8-1 3.7 15-3.8 1z"/></svg><span>Libros</span></button>
   <button type="button" id="nav-diccionario" data-vista="diccionario"><svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="18" text-anchor="middle" font-size="21" font-family="Georgia, serif" stroke="none" fill="currentColor">α</text></svg><span>Strong</span></button>
   <button type="button" id="nav-ajustes" data-vista="ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Ajustes</span></button>
 </div>
@@ -409,11 +514,13 @@
      ("Nota guardada", "Juan 3 cargado"...). Es invisible en pantalla. -->
 <div id="avisos" class="solo-lector" aria-live="polite" role="status"></div>
 
-<script src="libros.js?v=25"></script>
-<script src="versiculo-dia.js?v=25"></script>
-<script src="modulos.js?v=25"></script>
-<script src="enlinea.js?v=25"></script>
-<script src="sincro.js?v=25"></script>
-<script src="app.js?v=25"></script>
+<script src="libros.js?v=26"></script>
+<script src="versiculo-dia.js?v=26"></script>
+<script src="modulos.js?v=26"></script>
+<script src="enlinea.js?v=26"></script>
+<script src="documentos.js?v=26"></script>
+<script src="libreria.js?v=26"></script>
+<script src="sincro.js?v=26"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>

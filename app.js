@@ -80,7 +80,7 @@ const cargadas = {};       // las incluidas que ya se han descargado
 async function cargarBiblia(id, { avance = true } = {}) {
   if (cargadas[id]) return cargadas[id];
   const titulo = $("titulo-capitulo");
-  const resp = await fetch(`datos/${id}.json?v=25`);
+  const resp = await fetch(`datos/${id}.json?v=26`);
   if (!resp.ok) throw new Error("No se pudo descargar el texto");
   // Leemos poco a poco para enseñar cuánto lleva descargado
   const lector = resp.body.getReader();
@@ -676,7 +676,7 @@ function abrirVersiculo(libro, capitulo, versiculo) {
 // ---------------------------------------------------------------------
 let originales = null;     // la promesa de { versos, palabras }
 function cargarOriginales() {
-  originales ||= fetch("datos/originales.json?v=25").then((r) => {
+  originales ||= fetch("datos/originales.json?v=26").then((r) => {
     if (!r.ok) throw new Error("No se pudo descargar");
     return r.json();
   }).catch((err) => { originales = null; throw err; });
@@ -1206,7 +1206,7 @@ pintarBotonDetalles();
 // Cada sección tiene su dirección (#notas, #subrayados, #etiquetas),
 // así funcionan también los botones de atrás y adelante.
 // ---------------------------------------------------------------------
-const VISTAS = ["leer", "notas", "subrayados", "etiquetas", "guardados", "diccionario", "ajustes", "buscar"];
+const VISTAS = ["leer", "notas", "subrayados", "etiquetas", "guardados", "libros", "diccionario", "ajustes", "buscar"];
 let vistaActual = "leer";
 
 function mostrarVista(cual, enfocar = true) {
@@ -1229,10 +1229,11 @@ function mostrarVista(cual, enfocar = true) {
     history.replaceState(null, "", "#" + cual);
   }
   if (cual !== "leer") pintarVista(cual);
+  Libreria.alCambiarVista(cual);
   actualizarBarra();
   if (!enfocar) return;
   if (cual === "leer") { if (biblia) $("titulo-capitulo").focus(); }
-  else $("titulo-" + cual).focus();
+  else (cual === "libros" ? Libreria.titulo() : $("titulo-" + cual)).focus();
   window.scrollTo(0, 0);
 }
 
@@ -2285,6 +2286,10 @@ async function prepararSinConexion() {
 
 async function arrancar() {
   aplicarLetra();
+  Libreria.iniciar({
+    esc, mayus, avisar, copiar, compartir, ding, fechaLarga, tactil, nombrar: nombrarVersiculo,
+    ajustes: () => ajustes, colores: COLORES, pintarColores, elegirColor, prepararSubrayado,
+  });
   try {
     try { await usarVersion(versionId); }
     catch (err) {
