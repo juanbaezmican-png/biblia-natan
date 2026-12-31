@@ -80,7 +80,7 @@ const cargadas = {};       // las incluidas que ya se han descargado
 async function cargarBiblia(id, { avance = true } = {}) {
   if (cargadas[id]) return cargadas[id];
   const titulo = $("titulo-capitulo");
-  const resp = await fetch(`datos/${id}.json?v=26`);
+  const resp = await fetch(`datos/${id}.json?v=27`);
   if (!resp.ok) throw new Error("No se pudo descargar el texto");
   // Leemos poco a poco para enseñar cuánto lleva descargado
   const lector = resp.body.getReader();
@@ -370,8 +370,8 @@ function abrirCapitulo(libro, capitulo, versiculo, desde) {
 
 // El capítulo de antes (paso -1) o de después (paso 1); null si no hay.
 // Al acabar un libro, pasa al primer capítulo del siguiente.
-function capituloVecino(paso) {
-  let { libro, capitulo } = pos;
+function capituloVecino(paso, desde = pos) {
+  let { libro, capitulo } = desde;
   capitulo += paso;
   if (capitulo < 1) {
     if (libro === 1) return null;
@@ -676,7 +676,7 @@ function abrirVersiculo(libro, capitulo, versiculo) {
 // ---------------------------------------------------------------------
 let originales = null;     // la promesa de { versos, palabras }
 function cargarOriginales() {
-  originales ||= fetch("datos/originales.json?v=26").then((r) => {
+  originales ||= fetch("datos/originales.json?v=27").then((r) => {
     if (!r.ok) throw new Error("No se pudo descargar");
     return r.json();
   }).catch((err) => { originales = null; throw err; });
@@ -729,6 +729,8 @@ async function pintarPalabrasStrong(libro, capitulo, versiculo) {
   })).join("");
   caja.hidden = !$("dlg-palabras").innerHTML;
 }
+
+$("dlg-comentario").addEventListener("click", () => Estudio.comentar({ ...abierto }));
 
 let origenStrong = null;   // el versículo desde el que se fue al diccionario
 
@@ -1206,7 +1208,7 @@ pintarBotonDetalles();
 // Cada sección tiene su dirección (#notas, #subrayados, #etiquetas),
 // así funcionan también los botones de atrás y adelante.
 // ---------------------------------------------------------------------
-const VISTAS = ["leer", "notas", "subrayados", "etiquetas", "guardados", "libros", "diccionario", "ajustes", "buscar"];
+const VISTAS = ["leer", "notas", "subrayados", "etiquetas", "guardados", "libros", "biblico", "diccionario", "comentario", "ajustes", "buscar"];
 let vistaActual = "leer";
 
 function mostrarVista(cual, enfocar = true) {
@@ -1220,7 +1222,7 @@ function mostrarVista(cual, enfocar = true) {
     $("vista-" + v).hidden = v !== cual;
     // El botón de la sección abierta dice "seleccionado"
     const b = $("nav-" + v);
-    if (!b) continue;   // Buscar no tiene pestaña: se abre desde Leer
+    if (!b) continue;   // Buscar, Comentario y Griego y hebreo no tienen pestaña
     b.classList.toggle("actual", v === cual);
     const nombre = b.querySelector("span")?.textContent.trim() || b.textContent.trim();
     b.setAttribute("aria-label", v === cual ? `${nombre}, seleccionado` : nombre);
@@ -1258,6 +1260,7 @@ function pintarVista(cual) {
   if (cual === "guardados") pintarGuardados();
   if (cual === "buscar") pintarBusqueda();
   if (cual === "diccionario") pintarDiccionario();
+  Estudio.alMostrar(cual);
 }
 
 // Todas las marcas como lista, en el orden de la Biblia
@@ -2278,8 +2281,11 @@ async function prepararSinConexion() {
   try {
     await navigator.serviceWorker.register("sw.js");
     await navigator.serviceWorker.ready;
-    estado.textContent = "La app ya está guardada en este dispositivo y se abre sin internet.";
+    estado.textContent = "La app ya está guardada en este dispositivo y se abre sin internet. Falta guardar el diccionario bíblico y el comentario.";
+    await Estudio.guardar();
+    estado.textContent = "La app ya está guardada en este dispositivo, con el diccionario bíblico y el comentario, y se abre sin internet.";
   } catch {
+    if (navigator.serviceWorker.controller) return;   // solo falta el diccionario
     estado.textContent = "La app todavía no se ha podido guardar en este dispositivo. Vuelve a abrirla con internet.";
   }
 }
@@ -2289,6 +2295,10 @@ async function arrancar() {
   Libreria.iniciar({
     esc, mayus, avisar, copiar, compartir, ding, fechaLarga, tactil, nombrar: nombrarVersiculo,
     ajustes: () => ajustes, colores: COLORES, pintarColores, elegirColor, prepararSubrayado,
+  });
+  Estudio.iniciar({
+    esc, avisar, copiar, compartir, plural, quitarTildes, nombreLibro, habladoLibro, referencia, referenciaHablada,
+    irA, capituloVecino, mostrarVista, vistaActual: () => vistaActual, pos: () => pos,
   });
   try {
     try { await usarVersion(versionId); }

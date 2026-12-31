@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="iconos/icono-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Inter:wght@400;600&display=swap">
-<link rel="stylesheet" href="estilos.css?v=26">
+<link rel="stylesheet" href="estilos.css?v=27">
 </head>
 <body>
 <!--
@@ -58,6 +58,7 @@
     <div id="lectura" class="lectura">
       <button type="button" id="btn-volver-lista" class="btn-seleccionar" hidden></button>
       <h2 id="titulo-capitulo" tabindex="-1">Cargando la Biblia…</h2>
+      <button type="button" id="btn-comentario" class="btn-seleccionar">Comentario del capítulo</button>
       <button type="button" id="btn-abrir-rango" class="btn-seleccionar" aria-expanded="false">Seleccionar rango</button>
       <div id="panel-rango" class="panel-rango" hidden>
         <div class="rango">
@@ -98,6 +99,7 @@
           <ul id="dlg-palabras" class="palabras"></ul>
         </details>
         <p id="dlg-strong-aviso" class="ayuda aviso-strong" hidden></p>
+        <button type="button" id="dlg-comentario" class="btn-seleccionar">Comentario del versículo</button>
 
         <!-- El rótulo es solo visual: así VoiceOver no dice "nota" dos veces -->
         <label for="dlg-nota" aria-hidden="true">Nota</label>
@@ -166,6 +168,63 @@
       </form>
     </div>
 
+  </section>
+
+  <!-- ======== VISTA: COMENTARIO ======== -->
+  <!-- Sin pestaña: se abre desde Leer, para un capítulo o un versículo -->
+  <section id="vista-comentario" class="vista estudio" aria-labelledby="titulo-comentario" hidden>
+    <div class="fila">
+      <button type="button" id="com-volver"></button>
+      <button type="button" id="com-capitulo">Comentario del capítulo entero</button>
+      <button type="button" id="com-intro"></button>
+    </div>
+    <h2 id="titulo-comentario" tabindex="-1">Comentario</h2>
+    <div id="com-cuerpo" class="dic-cuerpo"></div>
+    <details id="com-palabras" class="dlg-strong" hidden><summary></summary><ul class="palabras"></ul></details>
+    <details id="com-citas" class="dlg-strong" hidden><summary></summary><ul class="palabras"></ul></details>
+    <div class="fila">
+      <button type="button" id="com-copiar">Copiar</button>
+      <button type="button" id="com-compartir">Compartir</button>
+    </div>
+    <p id="com-fuente" class="ayuda"></p>
+    <div class="pasar" id="com-pasar">
+      <button type="button" id="com-anterior"></button>
+      <button type="button" id="com-siguiente"></button>
+    </div>
+  </section>
+
+  <!-- ======== VISTA: DICCIONARIO BÍBLICO ======== -->
+  <section id="vista-biblico" class="vista estudio" aria-labelledby="titulo-biblico" hidden>
+    <h2 id="titulo-biblico" tabindex="-1">Diccionario bíblico</h2>
+    <button type="button" id="btn-ir-strong" class="btn-seleccionar">Griego y hebreo</button>
+    <div id="bib-lista">
+      <form id="form-bib" class="ir">
+        <label for="campo-bib">Buscar una persona, un lugar o un tema</label>
+        <div class="fila">
+          <input id="campo-bib" type="text" autocomplete="off" autocapitalize="off" enterkeyhint="search">
+          <button type="submit">Buscar</button>
+        </div>
+      </form>
+      <p id="bib-resumen" class="ayuda" tabindex="-1"></p>
+      <ul id="bib-resultados" class="lista-marcas"></ul>
+      <button type="button" id="bib-mas" hidden>Ver más</button>
+      <button type="button" id="bib-dentro" hidden>Buscar también dentro de los artículos</button>
+    </div>
+    <div id="bib-entrada" class="dic-entrada" hidden>
+      <div class="fila">
+        <button type="button" id="bib-volver"></button>
+        <button type="button" id="bib-otra">Otra búsqueda</button>
+      </div>
+      <h3 id="bib-titulo" tabindex="-1"></h3>
+      <div id="bib-cuerpo" class="dic-cuerpo"></div>
+      <details id="bib-ver" class="dlg-strong" hidden><summary></summary><ul class="palabras"></ul></details>
+      <details id="bib-citas" class="dlg-strong" hidden><summary></summary><ul class="palabras"></ul></details>
+      <div class="fila">
+        <button type="button" id="bib-copiar">Copiar</button>
+        <button type="button" id="bib-compartir">Compartir</button>
+      </div>
+      <p id="bib-fuente" class="ayuda"></p>
+    </div>
   </section>
 
   <!-- ======== VISTA: LIBROS (PDF) ======== -->
@@ -327,6 +386,9 @@
       <h3>Griego y hebreo</h3>
       <p class="ayuda">La pronunciación es aproximada. Las palabras vienen de la Reina-Valera 1909 con números Strong (open-bibles, dominio público) y del diccionario de Strong de Open Scriptures (licencia CC BY-SA).</p>
 
+      <h3>Diccionario bíblico y comentario</h3>
+      <p class="ayuda">Aquifer Open Bible Dictionary y Aquifer Open Study Notes, © 2026 Mission Mutual, adaptados de Tyndale Open Bible Dictionary y Tyndale Open Study Notes, © 2023 Tyndale House Publishers. Biblica Study Notes y Biblica Bible Dictionary, © 2023 Biblica, Inc. Todos con licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es">Creative Commons Atribución-CompartirIgual 4.0</a>. Aquí se ha cambiado el formato, se han escrito enteras las abreviaturas y se han corregido algunas citas.</p>
+
       <h3>Nueva Biblia Viva</h3>
       <p class="ayuda">Biblica® Open Nueva Biblia Viva 2008. Copyright © 2006, 2008 de Biblica, Inc. Licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es">Creative Commons Atribución-CompartirIgual 4.0</a>. La obra original de Biblica está disponible gratis en www.biblica.com y open.bible. Aquí solo se ha cambiado el formato.</p>
 
@@ -464,6 +526,7 @@
   <!-- ======== VISTA: DICCIONARIO STRONG ======== -->
   <section id="vista-diccionario" class="vista" aria-labelledby="titulo-diccionario" hidden>
     <h2 id="titulo-diccionario" tabindex="-1">Griego y hebreo</h2>
+    <button type="button" id="btn-ir-biblico" class="btn-seleccionar">Diccionario bíblico</button>
     <div id="dic-vacio" hidden>
       <p>No se ha podido cargar el diccionario. Comprueba la conexión y vuelve a entrar, o añade un módulo de e-Sword (por ejemplo, un archivo .lexi).</p>
       <button type="button" id="btn-dic-anadir" class="principal">Añadir diccionario desde un archivo</button>
@@ -506,7 +569,7 @@
   <button type="button" id="nav-etiquetas" data-vista="etiquetas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span>Etiquetas</span></button>
   <button type="button" id="nav-guardados" data-vista="guardados"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg><span>Guardados</span></button>
   <button type="button" id="nav-libros" data-vista="libros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4v16H5zM9 4h4v16H9z"/><path d="M13.5 5.2l3.8-1 3.7 15-3.8 1z"/></svg><span>Libros</span></button>
-  <button type="button" id="nav-diccionario" data-vista="diccionario"><svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="18" text-anchor="middle" font-size="21" font-family="Georgia, serif" stroke="none" fill="currentColor">α</text></svg><span>Strong</span></button>
+  <button type="button" id="nav-biblico" data-vista="biblico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v18H7.5A2.5 2.5 0 0 1 5 18.5z"/><path d="M5 18.5A2.5 2.5 0 0 1 7.5 16H19M9 12l3-6 3 6M10 10h4"/></svg><span>Diccionario</span></button>
   <button type="button" id="nav-ajustes" data-vista="ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Ajustes</span></button>
 </div>
 
@@ -514,13 +577,14 @@
      ("Nota guardada", "Juan 3 cargado"...). Es invisible en pantalla. -->
 <div id="avisos" class="solo-lector" aria-live="polite" role="status"></div>
 
-<script src="libros.js?v=26"></script>
-<script src="versiculo-dia.js?v=26"></script>
-<script src="modulos.js?v=26"></script>
-<script src="enlinea.js?v=26"></script>
-<script src="documentos.js?v=26"></script>
-<script src="libreria.js?v=26"></script>
-<script src="sincro.js?v=26"></script>
-<script src="app.js?v=26"></script>
+<script src="libros.js?v=27"></script>
+<script src="versiculo-dia.js?v=27"></script>
+<script src="modulos.js?v=27"></script>
+<script src="enlinea.js?v=27"></script>
+<script src="documentos.js?v=27"></script>
+<script src="libreria.js?v=27"></script>
+<script src="estudio.js?v=27"></script>
+<script src="sincro.js?v=27"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>

@@ -8,10 +8,13 @@
 // llevan los "?v=" de index.html y app.js): así cada dispositivo descarga
 // lo nuevo y lo usa la siguiente vez que se abra la app.
 // =====================================================================
-const VERSION = 26;
+const VERSION = 27;
 const CAJA = `biblia-${VERSION}`;
+// El diccionario y el comentario van aparte (los guarda estudio.js), para no
+// descargarlos otra vez con cada cambio. Si cambian, subir aquí y allí el número.
+const CAJA_ESTUDIO = "biblia-estudio-1";
 const ARCHIVOS = [
-  "./", "estilos.css", "libros.js", "versiculo-dia.js", "modulos.js", "enlinea.js", "documentos.js", "libreria.js", "sincro.js", "app.js",
+  "./", "estilos.css", "libros.js", "versiculo-dia.js", "modulos.js", "enlinea.js", "documentos.js", "libreria.js", "estudio.js", "sincro.js", "app.js",
   "manifest.webmanifest", "datos/rv1909.json", "datos/nbv.json", "datos/originales.json", "lib/sql-wasm.js", "lib/sql-wasm.wasm",
   "lib/pdf.js", "lib/pdf.worker.js",
   "iconos/icono-180.png", "iconos/icono-192.png", "iconos/icono-512.png",
@@ -25,7 +28,7 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k.startsWith("biblia-") && k !== CAJA) await caches.delete(k);
+    for (const k of await caches.keys()) if (k.startsWith("biblia-") && k !== CAJA && k !== CAJA_ESTUDIO) await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -37,6 +40,9 @@ self.addEventListener("fetch", (e) => {
   e.respondWith((async () => {
     const caja = await caches.open(CAJA);
     const pedido = e.request.mode === "navigate" ? "./" : e.request;
+    if (url.pathname.includes("/datos/estudio/")) {
+      return await (await caches.open(CAJA_ESTUDIO)).match(pedido, { ignoreSearch: true }) || fetch(e.request);
+    }
     return await caja.match(pedido, { ignoreSearch: true }) || fetch(e.request);
   })());
 });
