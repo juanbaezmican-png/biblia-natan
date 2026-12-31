@@ -27,13 +27,14 @@ Copia para Natán, a partir de la app de cristiandurango18-sys.
 | `sw.js` | Guarda la app en el dispositivo. **Al publicar cambios, subir `VERSION` y los `?v=`** |
 | `firebase/reglas.json` | Quién puede leer y escribir en la base de datos de Firebase |
 | `lib/` | [sql.js](https://github.com/sql-js/sql.js) 1.13.0 (licencia MIT), para leer los módulos |
+| `datos/nbv.json` | Biblica® Open Nueva Biblia Viva 2008, © 2006, 2008 Biblica, Inc., [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es). Hecho con `herramientas/hacer_nbv.py` |
 | `datos/originales.json` | Griego y hebreo, hecho con `herramientas/hacer_originales.py`. Licencia CC BY-SA, por incluir datos de [Open Scriptures](https://github.com/openscriptures/strongs) |
 | `datos/rv1909.json` | Texto de la Reina-Valera 1909 (dominio público) |
 
 ## Derechos de autor
 
-Este repositorio solo contiene textos de dominio público. Las versiones con
-derechos de autor (RVR1960, NTV, LBLA, NBV…) no se suben nunca aquí: se
+Este repositorio solo contiene textos de dominio público o con licencia libre. Las versiones con
+derechos de autor (RVR1960, NTV, LBLA…) no se suben nunca aquí: se
 cargan desde un archivo en el propio dispositivo (Ajustes → Añadir versión
 desde un archivo) y se guardan solo ahí, en IndexedDB.
 

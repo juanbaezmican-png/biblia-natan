@@ -46,7 +46,6 @@ const COLORES = ["rojo", "amarillo", "verde", "azul", "naranja"];
 const COLORES_ANTIGUOS = ["morado", "rosa"];
 
 let biblia = null;                 // la versión que se está leyendo
-let rv1909 = null;                 // la versión que viene con la app
 let versionId = almacen.leer("version", "rv1909");
 let pos = almacen.leer("posicion", { libro: 43, capitulo: 1 });
 let letra = almacen.leer("letra", 19);
@@ -69,10 +68,19 @@ const referenciaHablada = (l, c, v) =>
 // ---------------------------------------------------------------------
 // 2. CARGAR EL TEXTO DE LA BIBLIA
 // ---------------------------------------------------------------------
+// Las versiones que vienen con la app, porque se pueden compartir libremente
+const INCLUIDAS = [
+  { id: "rv1909", nombre: "Reina-Valera 1909", abrev: "RV1909" },
+  { id: "nbv", nombre: "Nueva Biblia Viva", abrev: "NBV" },
+];
+const todasLasVersiones = () => [...INCLUIDAS, ...Modulos.lista()];
+const cargadas = {};       // las incluidas que ya se han descargado
+
 // Con { avance: false } no toca el título: se está leyendo otra versión
-async function cargarBiblia({ avance = true } = {}) {
+async function cargarBiblia(id, { avance = true } = {}) {
+  if (cargadas[id]) return cargadas[id];
   const titulo = $("titulo-capitulo");
-  const resp = await fetch("datos/rv1909.json?v=23");
+  const resp = await fetch(`datos/${id}.json?v=24`);
   if (!resp.ok) throw new Error("No se pudo descargar el texto");
   // Leemos poco a poco para enseñar cuánto lleva descargado
   const lector = resp.body.getReader();
@@ -87,9 +95,7 @@ async function cargarBiblia({ avance = true } = {}) {
   }
   const texto = await new Blob(trozos).text();
   const datos = JSON.parse(texto);
-  datos.id = "rv1909";
-  datos.abrev = "RV1909";
-  return datos;
+  return cargadas[id] = { ...datos, ...INCLUIDAS.find((v) => v.id === id) };
 }
 
 // ---------------------------------------------------------------------
@@ -127,12 +133,32 @@ const versalitas = (html) => html.replace(/(^|[^\p{L}])(\p{Lu})(\p{Lu}{2,})(?=[^
 const tactil = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
+// La NBV une a veces varios versículos ("6-7"). El texto está en el primero.
+// Hasta cuál llega este:
+const llegaA = (version, l, c, v) => version.juntos?.[claveVersiculo(l, c, v)] || v;
+// Y en cuál está el texto de uno (el 6 para el 7)
+function dondeEsta(version, l, c, v) {
+  const versos = version.libros[l - 1]?.[c - 1] || [];
+  for (let i = v; i > 0 && version.juntos; i--) if (versos[i - 1]) return llegaA(version, l, c, i) >= v ? i : v;
+  return v;
+}
+const numeroDe = (version, l, c, v) => {
+  const hasta = llegaA(version, l, c, v);
+  return hasta > v ? `${v}-${hasta}` : String(v);
+};
+
 function htmlVersiculo(v, texto) {
   if (texto == null) return "";   // versículo que esta versión no incluye
   const m = marcas[claveVersiculo(pos.libro, pos.capitulo, v)];
   // Con "Leer marcas: no" el versículo se lee y se ve limpio
   const detalles = ajustes.detalles !== false;
-  const desc = detalles ? describirMarca(m) : "";
+  let desc = detalles ? describirMarca(m) : "";
+  // Lo marcado en los otros versículos que van unidos a este
+  const hasta = llegaA(biblia, pos.libro, pos.capitulo, v);
+  for (let i = v + 1; detalles && i <= hasta; i++) {
+    const otra = describirMarca(marcas[claveVersiculo(pos.libro, pos.capitulo, i)]);
+    if (otra) desc += `${desc ? " " : ""}Versículo ${i}: ${otra.toLowerCase()}`;
+  }
   const visibles = [];
   if (detalles && m?.nota) visibles.push("nota");
   if (detalles && m?.guardado) visibles.push("guardado");
@@ -155,7 +181,7 @@ function htmlVersiculo(v, texto) {
   const prefijo = !tactil && elegido ? "Seleccionado. " : "";
   return `<li class="${clases}"${tactil ? ' role="presentation"' : ""}>
     <div ${rol} class="vers" data-v="${v}" id="v-${v}"${desc ? ' data-marcado=""' : ""}>
-      <span class="solo-lector sel-aviso">${prefijo}</span>${alPrincipio ? aviso : ""}<span class="num">${v}</span>
+      <span class="solo-lector sel-aviso">${prefijo}</span>${alPrincipio ? aviso : ""}<span class="num">${numeroDe(biblia, pos.libro, pos.capitulo, v)}</span>
       <span class="txt">${versalitas(esc(texto))}</span>${
         visibles.length ? `<span class="marca-nota" aria-hidden="true">· ${esc(visibles.join(" · "))}</span>` : ""
       }${alPrincipio ? "" : " " + aviso}
@@ -225,6 +251,7 @@ function nombrarVersiculo(el) {
 
 // Repinta un solo versículo cuando cambian sus marcas
 function repintarVersiculo(v) {
+  v = dondeEsta(biblia, pos.libro, pos.capitulo, v);
   const el = $("v-" + v);
   if (!el) return;
   el.closest("li").outerHTML = htmlVersiculo(v, biblia.libros[pos.libro - 1][pos.capitulo - 1][v - 1]);
@@ -285,7 +312,7 @@ function irA(libro, capitulo, versiculo = null, desde = null) {
   const caps = biblia.libros[libro - 1].length;
   capitulo = Math.min(Math.max(1, capitulo), caps);
   const nVers = biblia.libros[libro - 1][capitulo - 1].length;
-  if (versiculo) versiculo = Math.min(Math.max(1, versiculo), nVers);
+  if (versiculo) versiculo = dondeEsta(biblia, libro, capitulo, Math.min(Math.max(1, versiculo), nVers));
   pos = { libro, capitulo };
   seleccion = new Set();
   cerrarOpciones();
@@ -336,7 +363,7 @@ function sinTituloDeSalmo(texto, { libro, capitulo, versiculo }) {
 function pintarVersiculoDelDia() {
   delDia = versiculoDelDia(new Date());
   const { libro, capitulo, versiculo } = delDia;
-  const texto = biblia.libros[libro - 1]?.[capitulo - 1]?.[versiculo - 1];
+  const texto = biblia.libros[libro - 1]?.[capitulo - 1]?.[dondeEsta(biblia, libro, capitulo, versiculo) - 1];
   // Hay versiones sin todos los libros, por ejemplo solo el Nuevo Testamento
   $("caja-dia").hidden = !texto;
   if (!texto) return;
@@ -600,7 +627,7 @@ function abrirVersiculo(libro, capitulo, versiculo) {
 // ---------------------------------------------------------------------
 let originales = null;     // la promesa de { versos, palabras }
 function cargarOriginales() {
-  originales ||= fetch("datos/originales.json?v=23").then((r) => {
+  originales ||= fetch("datos/originales.json?v=24").then((r) => {
     if (!r.ok) throw new Error("No se pudo descargar");
     return r.json();
   }).catch((err) => { originales = null; throw err; });
@@ -609,7 +636,7 @@ function cargarOriginales() {
 
 // [["de tal manera", ["G3779"]], ["amó", ["G25"]], …]
 async function palabrasDeRV(libro, capitulo, versiculo) {
-  rv1909 ||= await cargarBiblia({ avance: false });
+  const rv1909 = await cargarBiblia("rv1909", { avance: false });
   const { versos } = await cargarOriginales();
   const grupos = versos[libro - 1]?.[capitulo - 1]?.[versiculo - 1];
   const texto = rv1909.libros[libro - 1]?.[capitulo - 1]?.[versiculo - 1];
@@ -794,11 +821,16 @@ function rangos(lista) {
 // "16 Porque de tal manera… 17 Porque no envió… (Juan 3:16-17, RV1909)"
 function textoDe(version, lista) {
   const versos = version.libros[pos.libro - 1]?.[pos.capitulo - 1] || [];
-  return lista.filter((v) => versos[v - 1])
-    .map((v) => (lista.length > 1 ? `${v} ` : "") + versos[v - 1]).join(" ");
+  const estan = [...new Set(lista.map((v) => dondeEsta(version, pos.libro, pos.capitulo, v)))].filter((v) => versos[v - 1]);
+  const conNumero = lista.length > 1 || estan.some((v) => llegaA(version, pos.libro, pos.capitulo, v) > v);
+  return estan.map((v) => (conNumero ? `${numeroDe(version, pos.libro, pos.capitulo, v)} ` : "") + versos[v - 1]).join(" ");
 }
 function textoParaEnviar(prefijo) {
-  const lista = versiculosDe(prefijo);
+  // En la NBV, copiar el 6 es copiar "6-7"
+  const lista = [...new Set(versiculosDe(prefijo).flatMap((v) => {
+    const hasta = llegaA(biblia, pos.libro, pos.capitulo, v);
+    return Array.from({ length: hasta - v + 1 }, (_, i) => v + i);
+  }))];
   return `${textoDe(biblia, lista)} (${nombreLibro(pos.libro)} ${pos.capitulo}:${rangos(lista)}, ${biblia.abrev})`;
 }
 
@@ -825,18 +857,13 @@ async function leerOtrasVersiones(prefijo) {
   const caja = $(prefijo + "-versiones");
   const lista = versiculosDe(prefijo);
   const leyendo = JSON.stringify([pos, lista, versionId]);
-  const otras = [{ id: "rv1909", nombre: "Reina-Valera 1909" }, ...Modulos.lista()].filter((v) => v.id !== versionId);
-  if (!otras.length) {
-    caja.innerHTML = `<p class="ayuda" tabindex="-1">Solo tienes una versión. Añade más en Ajustes.</p>`;
-    caja.firstElementChild.focus();
-    return;
-  }
+  const otras = todasLasVersiones().filter((v) => v.id !== versionId);
   avisar("Buscando en las otras versiones");
   let html = "";
   for (const { id, nombre } of otras) {
     let texto = "";
     try {
-      const version = id === "rv1909" ? (rv1909 ||= await cargarBiblia({ avance: false })) : await Modulos.leer(id);
+      const version = INCLUIDAS.some((v) => v.id === id) ? await cargarBiblia(id, { avance: false }) : await Modulos.leer(id);
       texto = textoDe(version, lista);
     } catch {}
     html += `<h4 tabindex="-1">${esc(nombre)}</h4><p>${versalitas(esc(texto || "No está en esta versión."))}</p>`;
@@ -1191,7 +1218,7 @@ const plural = (n, uno, varios) => (n === 1 ? uno : `${n} ${varios}`);
 
 // Un elemento de lista: al tocarlo se va al versículo
 function htmlElemento({ l, c, v, m }, principal, detalle) {
-  const texto = biblia.libros[l - 1]?.[c - 1]?.[v - 1] || "(No está en esta versión)";
+  const texto = biblia.libros[l - 1]?.[c - 1]?.[dondeEsta(biblia, l, c, v) - 1] || "(No está en esta versión)";
   const extracto = texto.length > 160 ? texto.slice(0, 160) + "…" : texto;
   return `<li class="${m.color ? "c-" + m.color : ""}"><button type="button" data-ir="${l}.${c}.${v}">
     <span class="ref" aria-label="${esc(referenciaHablada(l, c, v))}">${esc(referencia(l, c, v))}</span>
@@ -1647,12 +1674,11 @@ addEventListener("claude:export", (e) => {
 
 // ---------------------------------------------------------------------
 // VERSIONES DE LA BIBLIA
-// La RV1909 viene con la app. Las demás (RVR1960, NTV…) se añaden desde
+// La RV1909 y la NBV vienen con la app. Las demás (RVR1960, NTV…) se añaden desde
 // un archivo de e-Sword y se guardan solo en este dispositivo.
 // ---------------------------------------------------------------------
 function rellenarVersiones() {
-  const versiones = [{ id: "rv1909", nombre: "Reina-Valera 1909" }, ...Modulos.lista()];
-  $("sel-version").innerHTML = versiones.map((v) =>
+  $("sel-version").innerHTML = todasLasVersiones().map((v) =>
     `<option value="${esc(v.id)}">${esc(v.nombre)}</option>`).join("");
   $("sel-version").value = versionId;
   // Lista en Ajustes, con botón para quitar cada una
@@ -1665,12 +1691,11 @@ function rellenarVersiones() {
 
 async function usarVersion(id, { enfocar = false } = {}) {
   let nueva = null;
-  if (id !== "rv1909") {
+  if (!INCLUIDAS.some((v) => v.id === id)) {
     try { nueva = await Modulos.leer(id); } catch {}
   }
   if (!nueva) {
-    if (!rv1909) rv1909 = await cargarBiblia();
-    nueva = rv1909;
+    nueva = await cargarBiblia(INCLUIDAS.some((v) => v.id === id) ? id : "rv1909");
   }
   biblia = nueva;
   versionId = biblia.id;
@@ -1955,6 +1980,7 @@ $("btn-dic-anadir").addEventListener("click", () => $("archivo-version").click()
 // Pone al día un versículo sin cambiarlo por otro nuevo, para que
 // VoiceOver no pierda el sitio si está en él
 function refrescarVersiculo(v) {
+  v = dondeEsta(biblia, pos.libro, pos.capitulo, v);
   const el = $("v-" + v);
   if (!el) return;
   const molde = document.createElement("ol");

@@ -2,17 +2,17 @@
 // sw.js — Que la app se abra también sin internet.
 //
 // La primera vez guarda en el dispositivo todos los archivos de la app,
-// con la Reina-Valera 1909. Después se abre siempre desde ahí.
+// con la Reina-Valera 1909 y la NBV. Después se abre siempre desde ahí.
 //
 // AL PUBLICAR CAMBIOS hay que subir el número de VERSION (el mismo que
 // llevan los "?v=" de index.html y app.js): así cada dispositivo descarga
 // lo nuevo y lo usa la siguiente vez que se abra la app.
 // =====================================================================
-const VERSION = 23;
+const VERSION = 24;
 const CAJA = `biblia-${VERSION}`;
 const ARCHIVOS = [
   "./", "estilos.css", "libros.js", "versiculo-dia.js", "modulos.js", "sincro.js", "app.js",
-  "manifest.webmanifest", "datos/rv1909.json", "datos/originales.json", "lib/sql-wasm.js", "lib/sql-wasm.wasm",
+  "manifest.webmanifest", "datos/rv1909.json", "datos/nbv.json", "datos/originales.json", "lib/sql-wasm.js", "lib/sql-wasm.wasm",
   "iconos/icono-180.png", "iconos/icono-192.png", "iconos/icono-512.png",
 ];
 
