@@ -98,7 +98,7 @@ button {
   border: 1px solid var(--linea); background: var(--panel); cursor: pointer;
 }
 button.principal { background: var(--vino); color: #fff; border-color: var(--vino); }
-select, input[type=text], input[type=email], input[type=password], textarea {
+select, input[type=date], input[type=text], input[type=email], input[type=password], textarea {
   width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 10px;
   border: 1px solid var(--linea); background: var(--fondo);
 }
@@ -123,7 +123,7 @@ body { padding-bottom: var(--alto-pestanas); }
 /* Pestañas fijas abajo, como en las apps del iPhone */
 .secciones {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr) minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr) minmax(0,1.25fr) minmax(0,1.3fr) minmax(0,.95fr) minmax(0,.95fr);
   background: var(--vino); border-top: 1px solid rgba(255,255,255,.15);
   padding: 4px max(4px, env(safe-area-inset-left)) env(safe-area-inset-bottom) max(4px, env(safe-area-inset-right));
 }
@@ -135,8 +135,8 @@ body { padding-bottom: var(--alto-pestanas); }
 .secciones button span { white-space: nowrap; }
 .secciones svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .secciones button.actual { color: #fff; background: rgba(255,255,255,.16); }
-@media (max-width: 400px) { .secciones button { font-size: 12px; letter-spacing: -0.03em; } }
-@media (max-width: 360px) { .secciones button { font-size: 10.5px; } }
+@media (max-width: 480px) { .secciones button { font-size: 11px; letter-spacing: -0.03em; } }
+@media (max-width: 360px) { .secciones button { font-size: 9.5px; } }
 
 main { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; }
 
@@ -201,7 +201,7 @@ main { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; }
 .pasar .pequeno { font-weight: 400; font-size: 14px; }
 
 /* ---------- Mis marcas ---------- */
-#vista-notas h2, #vista-subrayados h2, #vista-etiquetas h2, #vista-diccionario h2, #vista-ajustes h2 { font: 600 clamp(32px, 6vw, 46px)/1.05 Literata, Georgia, serif; margin: 8px 0 18px; }
+#vista-notas h2, #vista-subrayados h2, #vista-etiquetas h2, #vista-guardados h2, #vista-buscar h2, #vista-diccionario h2, #vista-ajustes h2 { font: 600 clamp(32px, 6vw, 46px)/1.05 Literata, Georgia, serif; margin: 8px 0 18px; }
 .filtro { max-width: 360px; }
 .lista-marcas { list-style: none; padding: 0; margin: 16px 0 0; }
 .lista-marcas li { border-top: 1px solid var(--linea); }
@@ -318,3 +318,20 @@ body.con-seleccion { padding-bottom: calc(var(--alto-pestanas) + 110px); }
 .palabras .num-strong { font-size: 13px; color: var(--suave); font-weight: 600; }
 
 .aviso-strong { margin: 0 0 16px; padding: 10px 12px; background: var(--panel); border-radius: 10px; color: var(--tinta); }
+
+/* Listas en grupos: por libro, por mes o por letra */
+.grupos h3 { font: 600 22px/1.2 Literata, Georgia, serif; margin: 26px 0 0; }
+.grupos .lista-marcas { margin-top: 6px; }
+#vista-notas .filtro { margin-bottom: 14px; }
+.panel-filtros { margin: 10px 0 14px; padding: 12px 14px; background: var(--panel); border-radius: 12px; max-width: 480px; }
+.panel-filtros > div { margin-bottom: 12px; }
+.panel-filtros button { background: var(--fondo); }
+.panel-filtros[hidden], [hidden].rango-fechas { display: none; }
+
+/* Copiar, compartir, guardar y otras versiones */
+.mas-acciones { margin: 20px 0 8px; padding-top: 14px; border-top: 1px solid var(--linea); }
+.mas-acciones h3 { font-size: 18px; margin: 0 0 10px; }
+.otras-versiones h4 { font-size: 16px; margin: 18px 0 4px; }
+.otras-versiones p { font: 400 18px/1.6 Literata, Georgia, serif; margin: 0 0 8px; }
+.otras-versiones p.ayuda { font: inherit; }
+@media (max-width: 480px) { .rango-fechas { grid-template-columns: minmax(0,1fr); } }

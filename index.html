@@ -8,9 +8,12 @@
 <meta name="theme-color" content="#5c1a24">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Biblia">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="iconos/icono-192.png">
+<link rel="apple-touch-icon" href="iconos/icono-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Inter:wght@400;600&display=swap">
-<link rel="stylesheet" href="estilos.css?v=21">
+<link rel="stylesheet" href="estilos.css?v=22">
 </head>
 <body>
 <!--
@@ -43,6 +46,7 @@
         <input id="campo-pasaje" type="text" autocomplete="off" autocapitalize="off"
                enterkeyhint="go">
         <button type="submit">Ir</button>
+        <button type="button" id="btn-ir-buscar">Buscar palabras</button>
       </div>
     </form>
 
@@ -52,6 +56,7 @@
     </div>
 
     <div id="lectura" class="lectura">
+      <button type="button" id="btn-volver-lista" class="btn-seleccionar" hidden></button>
       <h2 id="titulo-capitulo" tabindex="-1">Cargando la Biblia…</h2>
       <button type="button" id="btn-abrir-rango" class="btn-seleccionar" aria-expanded="false">Seleccionar rango</button>
       <div id="panel-rango" class="panel-rango" hidden>
@@ -116,10 +121,11 @@
           </div>
         </fieldset>
 
+        <div id="dlg-acciones"></div>
+
         <p class="ayuda">Los cambios se guardan solos.</p>
         <div class="fila acciones">
           <button type="button" id="dlg-cerrar" class="principal">Listo</button>
-          <button type="button" id="dlg-copiar">Copiar versículo</button>
         </div>
       </form>
     </div>
@@ -150,10 +156,12 @@
             <ul id="dv-sugeridas" class="etiquetas" aria-labelledby="dv-sugeridas-titulo"></ul>
           </div>
         </fieldset>
+        <p class="ayuda">La nota, el color y las etiquetas se ponen al pulsar Aplicar.</p>
         <div class="fila acciones">
           <button type="button" id="dv-aplicar" class="principal">Aplicar</button>
           <button type="button" id="dv-cancelar">Cancelar</button>
         </div>
+        <div id="dv-acciones"></div>
       </form>
     </div>
 
@@ -197,8 +205,11 @@
       <input type="file" id="archivo-version" hidden>
       <p id="estado-importar" class="ayuda" aria-live="polite"></p>
 
+      <h3>Usar sin internet</h3>
+      <p id="estado-sin-conexion" class="ayuda">Guardando la app en este dispositivo…</p>
+
       <h3>Cómo marcar</h3>
-      <p class="ayuda">Toca dos veces un versículo para seleccionarlo. Puedes seleccionar varios. Después toca "Opciones", abajo: se abren al final del capítulo, para subrayar, escribir una nota o poner etiquetas; si es uno solo, también para ver sus palabras originales (Strong). También puedes usar "Seleccionar rango" o escribir un rango como "Juan 3:16-18".</p>
+      <p class="ayuda">Toca dos veces un versículo para seleccionarlo. Puedes seleccionar varios. Después toca "Opciones", abajo: se abren al final del capítulo, para subrayar, escribir una nota, poner etiquetas, guardar, copiar, compartir o escuchar otras versiones; si es uno solo, también para ver sus palabras originales (Strong). También puedes usar "Seleccionar rango" o escribir un rango como "Juan 3:16-18".</p>
 
       <h3>Versículos marcados</h3>
       <fieldset>
@@ -213,14 +224,42 @@
   <section id="vista-notas" class="vista" aria-labelledby="titulo-notas" hidden>
     <h2 id="titulo-notas" tabindex="-1">Notas</h2>
     <div class="filtro">
+      <label for="buscar-nota" aria-hidden="true">Buscar en las notas</label>
+      <input id="buscar-nota" type="text" aria-label="Buscar en las notas, campo de texto" autocomplete="off" autocapitalize="off" enterkeyhint="search">
+    </div>
+    <div class="filtro">
       <label for="sel-orden-notas">Ordenar</label>
       <select id="sel-orden-notas">
         <option value="biblia">En el orden de la Biblia</option>
         <option value="recientes">Las más recientes primero</option>
+        <option value="antiguas">Las más antiguas primero</option>
+        <option value="alfabetico">Por orden alfabético</option>
       </select>
     </div>
-    <p id="resumen-notas" class="ayuda"></p>
-    <ul id="lista-notas" class="lista-marcas"></ul>
+    <!-- Los filtros van plegados, para llegar antes a la lista -->
+    <button type="button" id="btn-filtros" aria-expanded="false" aria-controls="panel-filtros">Filtrar</button>
+    <div id="panel-filtros" class="panel-filtros" hidden>
+      <div>
+        <label for="filtro-fecha">Fecha de la nota</label>
+        <select id="filtro-fecha">
+          <option value="">Cualquier fecha</option>
+          <option value="hoy">Hoy</option>
+          <option value="semana">Los últimos 7 días</option>
+          <option value="mes">Los últimos 30 días</option>
+          <option value="ano">El último año</option>
+          <option value="entre">Entre dos fechas</option>
+        </select>
+      </div>
+      <div id="filtro-entre" class="rango rango-fechas" hidden>
+        <div><label for="filtro-desde">Desde</label><input id="filtro-desde" type="date"></div>
+        <div><label for="filtro-hasta">Hasta</label><input id="filtro-hasta" type="date"></div>
+      </div>
+      <div><label for="filtro-color">Color</label><select id="filtro-color"></select></div>
+      <div><label for="filtro-etiqueta">Etiqueta</label><select id="filtro-etiqueta"></select></div>
+      <button type="button" id="btn-quitar-filtros">Quitar los filtros</button>
+    </div>
+    <p id="resumen-notas" class="ayuda" tabindex="-1"></p>
+    <div id="lista-notas" class="grupos"></div>
   </section>
 
   <!-- ======== VISTA: SUBRAYADOS ======== -->
@@ -269,6 +308,37 @@
       <ul id="lista-etiqueta" class="lista-marcas"></ul>
     </div>
   </section>
+
+  <!-- ======== VISTA: GUARDADOS ======== -->
+  <section id="vista-guardados" class="vista" aria-labelledby="titulo-guardados" hidden>
+    <h2 id="titulo-guardados" tabindex="-1">Guardados</h2>
+    <p id="resumen-guardados" class="ayuda"></p>
+    <div id="lista-guardados" class="grupos"></div>
+  </section>
+
+  <!-- ======== VISTA: BUSCAR PALABRAS (se abre desde Leer) ======== -->
+  <section id="vista-buscar" class="vista" aria-labelledby="titulo-buscar" hidden>
+    <h2 id="titulo-buscar" tabindex="-1">Buscar palabras</h2>
+    <form id="form-buscar" class="ir">
+      <label for="campo-buscar">Palabras que buscas</label>
+      <div class="fila">
+        <input id="campo-buscar" type="text" autocomplete="off" autocapitalize="off" enterkeyhint="search">
+        <button type="submit" class="principal">Buscar</button>
+      </div>
+      <label class="opcion"><input type="checkbox" id="buscar-frase"> Solo la frase exacta</label>
+      <label for="buscar-donde">Dónde</label>
+      <select id="buscar-donde">
+        <option value="todo">Toda la Biblia</option>
+        <option value="at">Antiguo Testamento</option>
+        <option value="nt">Nuevo Testamento</option>
+        <option value="libro">El libro que estoy leyendo</option>
+      </select>
+    </form>
+    <p id="resumen-busqueda" class="ayuda" tabindex="-1"></p>
+    <div id="lista-busqueda" class="grupos"></div>
+    <button type="button" id="btn-mas-resultados" hidden>Mostrar más resultados</button>
+  </section>
+
   <!-- ======== VISTA: DICCIONARIO STRONG ======== -->
   <section id="vista-diccionario" class="vista" aria-labelledby="titulo-diccionario" hidden>
     <h2 id="titulo-diccionario" tabindex="-1">Diccionario Strong</h2>
@@ -311,6 +381,7 @@
   <button type="button" id="nav-notas" data-vista="notas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/></svg><span>Notas</span></button>
   <button type="button" id="nav-subrayados" data-vista="subrayados"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M14.5 4.5l5 5L11 18H6v-5z"/></svg><span>Subrayados</span></button>
   <button type="button" id="nav-etiquetas" data-vista="etiquetas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span>Etiquetas</span></button>
+  <button type="button" id="nav-guardados" data-vista="guardados"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg><span>Guardados</span></button>
   <button type="button" id="nav-diccionario" data-vista="diccionario"><svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="18" text-anchor="middle" font-size="21" font-family="Georgia, serif" stroke="none" fill="currentColor">α</text></svg><span>Strong</span></button>
   <button type="button" id="nav-ajustes" data-vista="ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Ajustes</span></button>
 </div>
@@ -319,10 +390,10 @@
      ("Nota guardada", "Juan 3 cargado"...). Es invisible en pantalla. -->
 <div id="avisos" class="solo-lector" aria-live="polite" role="status"></div>
 
-<script src="libros.js?v=21"></script>
-<script src="versiculo-dia.js?v=21"></script>
-<script src="modulos.js?v=21"></script>
-<script src="sincro.js?v=21"></script>
-<script src="app.js?v=21"></script>
+<script src="libros.js?v=22"></script>
+<script src="versiculo-dia.js?v=22"></script>
+<script src="modulos.js?v=22"></script>
+<script src="sincro.js?v=22"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

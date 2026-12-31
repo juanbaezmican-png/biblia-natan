@@ -34,10 +34,12 @@ const almacen = {
 // Las marcas se guardan por versículo con una clave tipo "43.3.16"
 // (libro 43 = Juan, capítulo 3, versículo 16). Así sirven para
 // cualquier versión de la Biblia que añadamos después.
-// Cada marca: { color: "amarillo", nota: "…", etiquetas: ["fe"], fecha: 123 }
+// Cada marca: { color: "amarillo", nota: "…", etiquetas: ["fe"], guardado: true,
+//   notaFecha: 123 (cuándo se escribió la nota), fecha: 123 (último cambio) }
 let marcas = almacen.leer("marcas", {});
 const guardarMarcas = () => { almacen.guardar("marcas", marcas); Sincro.cambio(); };
 const claveVersiculo = (l, c, v) => `${l}.${c}.${v}`;
+const marcaVacia = (m) => !m.color && !m.nota && !m.etiquetas?.length && !m.guardado;
 
 const COLORES = ["rojo", "amarillo", "verde", "azul", "naranja"];
 // Ya no se ofrecen, pero lo que se subrayó con ellos se sigue viendo
@@ -69,7 +71,7 @@ const referenciaHablada = (l, c, v) =>
 // ---------------------------------------------------------------------
 async function cargarBiblia() {
   const titulo = $("titulo-capitulo");
-  const resp = await fetch("datos/rv1909.json?v=21");
+  const resp = await fetch("datos/rv1909.json?v=22");
   if (!resp.ok) throw new Error("No se pudo descargar el texto");
   // Leemos poco a poco para enseñar cuánto lleva descargado
   const lector = resp.body.getReader();
@@ -108,6 +110,7 @@ function describirMarca(m) {
   const partes = [];
   if (m.color) partes.push(m.color);
   if (m.nota) partes.push("con nota");
+  if (m.guardado) partes.push("guardado");
   if (m.etiquetas?.length) {
     partes.push((m.etiquetas.length === 1 ? "etiqueta " : "etiquetas ") + enumerar(m.etiquetas));
   }
@@ -131,6 +134,7 @@ function htmlVersiculo(v, texto) {
   const desc = detalles ? describirMarca(m) : "";
   const visibles = [];
   if (detalles && m?.nota) visibles.push("nota");
+  if (detalles && m?.guardado) visibles.push("guardado");
   if (detalles && m?.etiquetas?.length) visibles.push(m.etiquetas.join(", "));
   // Según los ajustes, el aviso va antes o después del texto
   const aviso = desc ? `<span class="solo-lector">${esc(desc)} </span>` : "";
@@ -275,7 +279,8 @@ function mostrarCapitulo({ enfocar = true, versiculo = null } = {}) {
   }
 }
 
-function irA(libro, capitulo, versiculo = null) {
+function irA(libro, capitulo, versiculo = null, desde = null) {
+  ponerOrigen(desde);
   const caps = biblia.libros[libro - 1].length;
   capitulo = Math.min(Math.max(1, capitulo), caps);
   const nVers = biblia.libros[libro - 1][capitulo - 1].length;
@@ -353,7 +358,7 @@ $("form-ir").addEventListener("submit", (e) => {
   const campo = $("campo-pasaje");
   const p = interpretarPasaje(campo.value);
   if (!p || !biblia) {
-    avisar(`No he entendido "${campo.value}". Prueba, por ejemplo, Juan 3:16.`);
+    avisar(`No he entendido "${campo.value}". Prueba, por ejemplo, Juan 3:16, o pulsa Buscar palabras.`);
     campo.focus();
     return;
   }
@@ -467,7 +472,7 @@ function marcaAbierta() {
 function guardarMarcaAbierta(m) {
   const { libro, capitulo, versiculo } = abierto;
   const clave = claveVersiculo(libro, capitulo, versiculo);
-  if (!m.color && !m.nota && !m.etiquetas.length) delete marcas[clave];
+  if (marcaVacia(m)) delete marcas[clave];
   else marcas[clave] = { ...m, fecha: Date.now() };
   guardarMarcas();
   repintarVersiculo(versiculo);
@@ -582,6 +587,7 @@ function abrirVersiculo(libro, capitulo, versiculo) {
   $("dlg-nueva").value = "";
   pintarEtiquetas();
   pintarPalabrasStrong(libro, capitulo, versiculo);
+  prepararAcciones("dlg");
   mostrarOpciones(opcionesUno, $("dlg-titulo"));
 }
 
@@ -632,6 +638,7 @@ $("dlg-palabras").addEventListener("click", async (e) => {
 $("dlg-nota").addEventListener("input", (e) => {
   const m = marcaAbierta();
   m.nota = e.target.value.trim();
+  m.notaFecha = Date.now();
   guardarMarcaAbierta(m);
 });
 
@@ -682,16 +689,125 @@ $("dlg-sugeridas").addEventListener("click", (e) => {
   $("dlg-nueva").focus();
 });
 
-$("dlg-copiar").addEventListener("click", async () => {
-  const { libro, capitulo, versiculo } = abierto;
-  const texto = `${biblia.libros[libro - 1][capitulo - 1][versiculo - 1]} (${referencia(libro, capitulo, versiculo)}, ${biblia.abrev})`;
+// ---------------------------------------------------------------------
+// GUARDAR, COPIAR, COMPARTIR Y OTRAS VERSIONES
+// Los mismos botones para un versículo ("dlg") y para varios ("dv").
+// Tienen su propio encabezado, para saltar a ellos con el rotor.
+// ---------------------------------------------------------------------
+for (const prefijo of ["dlg", "dv"]) {
+  $(prefijo + "-acciones").innerHTML = `<div class="mas-acciones">
+    <h3>Guardar, copiar y compartir</h3>
+    <div class="fila">
+      <button type="button" id="${prefijo}-guardar"></button>
+      <button type="button" id="${prefijo}-copiar">Copiar</button>
+      <button type="button" id="${prefijo}-compartir">Compartir</button>
+      <button type="button" id="${prefijo}-otras">Leer en otras versiones</button>
+    </div>
+    <div id="${prefijo}-versiones" class="otras-versiones"></div>
+  </div>`;
+  $(prefijo + "-guardar").addEventListener("click", () => alternarGuardado(prefijo));
+  $(prefijo + "-copiar").addEventListener("click", () => copiar(textoParaEnviar(prefijo)));
+  $(prefijo + "-compartir").addEventListener("click", () => compartir(textoParaEnviar(prefijo)));
+  $(prefijo + "-otras").addEventListener("click", () => leerOtrasVersiones(prefijo));
+}
+
+// Los versículos de los que tratan las opciones abiertas, en orden
+const versiculosDe = (prefijo) =>
+  prefijo === "dlg" ? [abierto.versiculo] : [...seleccion].sort((a, b) => a - b);
+
+function prepararAcciones(prefijo) {
+  $(prefijo + "-versiones").innerHTML = "";
+  nombrarGuardar(prefijo);
+}
+
+const todosGuardados = (prefijo) => versiculosDe(prefijo)
+  .every((v) => marcas[claveVersiculo(pos.libro, pos.capitulo, v)]?.guardado);
+
+function nombrarGuardar(prefijo) {
+  $(prefijo + "-guardar").textContent = todosGuardados(prefijo) ? "Quitar de guardados" : "Guardar";
+}
+
+function alternarGuardado(prefijo) {
+  const guardado = !todosGuardados(prefijo);
+  const lista = versiculosDe(prefijo);
+  for (const v of lista) {
+    const clave = claveVersiculo(pos.libro, pos.capitulo, v);
+    const m = { color: "", nota: "", etiquetas: [], ...marcas[clave], guardado };
+    if (marcaVacia(m)) delete marcas[clave];
+    else marcas[clave] = { ...m, fecha: Date.now() };
+  }
+  guardarMarcas();
+  lista.forEach(repintarVersiculo);
+  nombrarGuardar(prefijo);
+  avisar(guardado ? "Guardado" : "Quitado de guardados");
+}
+
+// [16,17,18,20] -> "16-18, 20"
+function rangos(lista) {
+  const trozos = [];
+  for (const v of lista) {
+    const ultimo = trozos[trozos.length - 1];
+    if (ultimo && ultimo[1] === v - 1) ultimo[1] = v;
+    else trozos.push([v, v]);
+  }
+  return trozos.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(", ");
+}
+
+// "16 Porque de tal manera… 17 Porque no envió… (Juan 3:16-17, RV1909)"
+function textoDe(version, lista) {
+  const versos = version.libros[pos.libro - 1]?.[pos.capitulo - 1] || [];
+  return lista.filter((v) => versos[v - 1])
+    .map((v) => (lista.length > 1 ? `${v} ` : "") + versos[v - 1]).join(" ");
+}
+function textoParaEnviar(prefijo) {
+  const lista = versiculosDe(prefijo);
+  return `${textoDe(biblia, lista)} (${nombreLibro(pos.libro)} ${pos.capitulo}:${rangos(lista)}, ${biblia.abrev})`;
+}
+
+async function copiar(texto, aviso = "Copiado") {
   try {
     await navigator.clipboard.writeText(texto);
-    avisar("Versículo copiado");
-  } catch {
-    avisar("No se pudo copiar");
+    avisar(aviso);
+  } catch { avisar("No se pudo copiar"); }
+}
+
+// Abre el menú de compartir del iPhone o del Mac (WhatsApp, Mail, Notas…)
+async function compartir(texto) {
+  if (!navigator.share) {
+    await copiar(texto, "Este navegador no puede compartir. Lo he copiado: pégalo en la otra app.");
+    return;
   }
-});
+  try { await navigator.share({ text: texto }); }
+  catch (err) { if (err.name !== "AbortError") avisar("No se pudo compartir"); }
+}
+
+// Los mismos versículos en las demás versiones, una detrás de otra y cada
+// una con su encabezado, sin salir de donde se está leyendo
+async function leerOtrasVersiones(prefijo) {
+  const caja = $(prefijo + "-versiones");
+  const lista = versiculosDe(prefijo);
+  const leyendo = JSON.stringify([pos, lista, versionId]);
+  const otras = [{ id: "rv1909", nombre: "Reina-Valera 1909" }, ...Modulos.lista()].filter((v) => v.id !== versionId);
+  if (!otras.length) {
+    caja.innerHTML = `<p class="ayuda" tabindex="-1">Solo tienes una versión. Añade más en Ajustes.</p>`;
+    caja.firstElementChild.focus();
+    return;
+  }
+  avisar("Buscando en las otras versiones");
+  let html = "";
+  for (const { id, nombre } of otras) {
+    let texto = "";
+    try {
+      const version = id === "rv1909" ? (rv1909 ||= await cargarBiblia()) : await Modulos.leer(id);
+      texto = textoDe(version, lista);
+    } catch {}
+    html += `<h4 tabindex="-1">${esc(nombre)}</h4><p>${versalitas(esc(texto || "No está en esta versión."))}</p>`;
+  }
+  // Mientras se cargaban se ha podido ir a otro sitio
+  if (!hayOpciones() || JSON.stringify([pos, versiculosDe(prefijo), versionId]) !== leyendo) return;
+  caja.innerHTML = html;
+  caja.firstElementChild.focus();
+}
 
 // Que pulsar Intro dentro de las opciones no haga cosas raras
 $("form-versiculo").addEventListener("submit", (e) => e.preventDefault());
@@ -836,6 +952,7 @@ function titularVarios() {
   const lista = [...seleccion].sort((a, b) => a - b);
   $("dv-titulo").textContent = `Marcar ${plural(lista.length, "un versículo", "versículos")}`;
   $("dv-refs").textContent = `${nombreLibro(pos.libro)} ${pos.capitulo}: ${resumirVersiculos(lista)}`;
+  prepararAcciones("dv");
 }
 
 $("btn-marcar-varios").addEventListener("click", () => {
@@ -849,6 +966,7 @@ $("btn-marcar-varios").addEventListener("click", () => {
   $("dv-nota").value = "";
   $("dv-nueva").value = "";
   pintarEtiquetasVarios();
+  prepararAcciones("dv");
   mostrarOpciones(opcionesVarios, $("dv-titulo"));
 });
 
@@ -926,9 +1044,9 @@ $("dv-aplicar").addEventListener("click", () => {
     if (color === "quitar") m.color = "";
     else if (color) m.color = color;
     // Si el versículo ya tenía nota, la nueva se añade debajo
-    if (nota) m.nota = m.nota ? `${m.nota}\n${nota}` : nota;
+    if (nota) { m.nota = m.nota ? `${m.nota}\n${nota}` : nota; m.notaFecha = Date.now(); }
     m.etiquetas = [...new Set([...(m.etiquetas || []), ...etiquetasNuevas])];
-    if (!m.color && !m.nota && !m.etiquetas.length) delete marcas[clave];
+    if (marcaVacia(m)) delete marcas[clave];
     else marcas[clave] = { ...m, fecha: Date.now() };
   }
   guardarMarcas();
@@ -965,7 +1083,7 @@ pintarBotonDetalles();
 // Cada sección tiene su dirección (#notas, #subrayados, #etiquetas),
 // así funcionan también los botones de atrás y adelante.
 // ---------------------------------------------------------------------
-const VISTAS = ["leer", "notas", "subrayados", "etiquetas", "diccionario", "ajustes"];
+const VISTAS = ["leer", "notas", "subrayados", "etiquetas", "guardados", "diccionario", "ajustes", "buscar"];
 let vistaActual = "leer";
 
 function mostrarVista(cual, enfocar = true) {
@@ -979,6 +1097,7 @@ function mostrarVista(cual, enfocar = true) {
     $("vista-" + v).hidden = v !== cual;
     // El botón de la sección abierta dice "seleccionado"
     const b = $("nav-" + v);
+    if (!b) continue;   // Buscar no tiene pestaña: se abre desde Leer
     b.classList.toggle("actual", v === cual);
     const nombre = b.querySelector("span")?.textContent.trim() || b.textContent.trim();
     b.setAttribute("aria-label", v === cual ? `${nombre}, seleccionado` : nombre);
@@ -1012,6 +1131,8 @@ function pintarVista(cual) {
   if (cual === "notas") pintarNotas();
   if (cual === "subrayados") pintarSubrayados();
   if (cual === "etiquetas") pintarEtiquetasVista();
+  if (cual === "guardados") pintarGuardados();
+  if (cual === "buscar") pintarBusqueda();
   if (cual === "diccionario") pintarDiccionario();
 }
 
@@ -1031,28 +1152,238 @@ function listaMarcas(filtro) {
 const plural = (n, uno, varios) => (n === 1 ? uno : `${n} ${varios}`);
 
 // Un elemento de lista: al tocarlo se va al versículo
-function htmlElemento({ l, c, v, m }, principal) {
+function htmlElemento({ l, c, v, m }, principal, detalle) {
   const texto = biblia.libros[l - 1]?.[c - 1]?.[v - 1] || "(No está en esta versión)";
   const extracto = texto.length > 160 ? texto.slice(0, 160) + "…" : texto;
   return `<li class="${m.color ? "c-" + m.color : ""}"><button type="button" data-ir="${l}.${c}.${v}">
     <span class="ref" aria-label="${esc(referenciaHablada(l, c, v))}">${esc(referencia(l, c, v))}</span>
     ${principal ? `<span class="principal-txt">${esc(principal)}</span>` : ""}
     <span class="extracto"><span class="txt">${esc(extracto)}</span></span>
+    ${detalle ? `<span class="detalle">${esc(detalle)}</span>` : ""}
   </button></li>`;
 }
 
-// --- Notas ---
-function pintarNotas() {
-  let lista = listaMarcas((m) => m.nota);
-  if ($("sel-orden-notas").value === "recientes") {
-    lista = lista.sort((a, b) => (b.m.fecha || 0) - (a.m.fecha || 0));
+// Una lista en grupos con encabezado, para saltar de uno a otro con el rotor.
+// grupo(x) da el título del grupo; pintar(x), el elemento.
+function htmlGrupos(lista, grupo, pintar) {
+  let html = "", actual = null;
+  for (const x of lista) {
+    const g = grupo(x);
+    if (g !== actual) {
+      html += `${actual === null ? "" : "</ul>"}<h3>${esc(g)}</h3><ul class="lista-marcas">`;
+      actual = g;
+    }
+    html += pintar(x);
   }
-  $("resumen-notas").textContent = lista.length
-    ? plural(lista.length, "una nota", "notas") + ". Toca una para ir al versículo."
-    : "Todavía no tienes notas. En Leer, toca un versículo y escribe en el campo Nota.";
-  $("lista-notas").innerHTML = lista.map((x) => htmlElemento(x, "Nota: " + x.m.nota)).join("");
+  return html + (actual === null ? "" : "</ul>");
 }
-$("sel-orden-notas").addEventListener("change", pintarNotas);
+const porLibro = (x) => habladoLibro(x.l);
+
+// --- Notas ---
+// De las notas antiguas solo se sabe cuándo cambió algo del versículo
+const fechaNota = (m) => m.notaFecha || m.fecha || 0;
+const fechaLarga = (f) => new Date(f).toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" });
+const mesDe = (f) => f ? mayus(new Date(f).toLocaleDateString("es", { month: "long", year: "numeric" })) : "Sin fecha";
+const inicial = (nota) => (sinAcentos(nota).match(/[\p{L}\p{N}]/u)?.[0] || "Otras").toUpperCase();
+
+// Desde cuándo y hasta cuándo, según el filtro de fecha
+function limitesDeFecha() {
+  const dia = new Date();
+  dia.setHours(0, 0, 0, 0);
+  const atras = (n) => { const d = new Date(dia); d.setDate(d.getDate() - n); return +d; };
+  const de = (id) => { const [a, m, d] = $(id).value.split("-").map(Number); return a ? [a, m - 1, d] : null; };
+  switch ($("filtro-fecha").value) {
+    case "hoy": return [+dia, Infinity];
+    case "semana": return [atras(6), Infinity];
+    case "mes": return [atras(29), Infinity];
+    case "ano": return [atras(364), Infinity];
+    case "entre": {
+      let desde = de("filtro-desde"), hasta = de("filtro-hasta");
+      if (desde && hasta && new Date(...desde) > new Date(...hasta)) [desde, hasta] = [hasta, desde];
+      return [desde ? +new Date(...desde) : 0, hasta ? +new Date(hasta[0], hasta[1], hasta[2] + 1) - 1 : Infinity];
+    }
+    default: return [0, Infinity];
+  }
+}
+
+function rellenarFiltros() {
+  const poner = (id, opciones) => {
+    const antes = $(id).value;
+    $(id).innerHTML = opciones.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("");
+    $(id).value = opciones.some(([v]) => v === antes) ? antes : "";
+  };
+  poner("filtro-color", [["", "Cualquiera"], ["ninguno", "Sin color"], ...COLORES.map((c) => [c, mayus(c)])]);
+  poner("filtro-etiqueta", [["", "Cualquiera"], ...nombresEtiquetas().map((t) => ["#" + t, t])]);
+}
+
+function pintarNotas() {
+  rellenarFiltros();
+  const buscado = sinAcentos($("buscar-nota").value);
+  const color = $("filtro-color").value;
+  const etiqueta = $("filtro-etiqueta").value.slice(1);
+  const [desde, hasta] = limitesDeFecha();
+  const todas = listaMarcas((m) => m.nota);
+  const lista = todas.filter(({ l, c, v, m }) =>
+    (!buscado || sinAcentos(m.nota).includes(buscado) || sinAcentos(referencia(l, c, v)).includes(buscado)) &&
+    (!color || (m.color || "ninguno") === color) &&
+    (!etiqueta || m.etiquetas?.includes(etiqueta)) &&
+    fechaNota(m) >= desde && fechaNota(m) <= hasta);
+
+  // Lo que está filtrado se dice en el propio botón
+  const filtros = ["filtro-fecha", "filtro-color", "filtro-etiqueta"]
+    .filter((id) => $(id).value).map((id) => $(id).selectedOptions[0].textContent.toLowerCase());
+  $("btn-filtros").textContent = filtros.length ? `Filtrar: ${enumerar(filtros)}` : "Filtrar";
+  $("filtro-entre").hidden = $("filtro-fecha").value !== "entre";
+
+  const orden = $("sel-orden-notas").value;
+  if (orden === "recientes") lista.sort((a, b) => fechaNota(b.m) - fechaNota(a.m));
+  if (orden === "antiguas") lista.sort((a, b) => fechaNota(a.m) - fechaNota(b.m));
+  if (orden === "alfabetico") {
+    // Sin contar los signos del principio: "¿Qué…" va en la Q
+    const limpia = (x) => sinAcentos(x.m.nota).replace(/^[^\p{L}\p{N}]+/u, "");
+    lista.sort((a, b) => limpia(a).localeCompare(limpia(b), "es"));
+  }
+  const grupo = orden === "biblia" ? porLibro
+    : orden === "alfabetico" ? (x) => inicial(x.m.nota) : (x) => mesDe(fechaNota(x.m));
+
+  $("resumen-notas").textContent = !todas.length
+    ? "Todavía no tienes notas. En Leer, toca un versículo y escribe en el campo Nota."
+    : lista.length ? `${mayus(plural(lista.length, "una nota", "notas"))}. Toca una para ir al versículo.`
+      : "Ninguna nota coincide.";
+  $("lista-notas").innerHTML = htmlGrupos(lista, grupo, (x) =>
+    htmlElemento(x, "Nota: " + x.m.nota, fechaNota(x.m) ? fechaLarga(fechaNota(x.m)) : ""));
+}
+
+// Al cambiar el orden o un filtro se dice cuántas quedan
+for (const id of ["sel-orden-notas", "filtro-fecha", "filtro-desde", "filtro-hasta", "filtro-color", "filtro-etiqueta"]) {
+  $(id).addEventListener("change", () => { pintarNotas(); avisar($("resumen-notas").textContent); });
+}
+$("btn-filtros").addEventListener("click", () => {
+  const abrir = $("panel-filtros").hidden;
+  $("panel-filtros").hidden = !abrir;
+  $("btn-filtros").setAttribute("aria-expanded", abrir);
+});
+$("btn-quitar-filtros").addEventListener("click", () => {
+  for (const id of ["filtro-fecha", "filtro-desde", "filtro-hasta", "filtro-color", "filtro-etiqueta"]) $(id).value = "";
+  pintarNotas();
+  $("btn-filtros").focus();
+  $("panel-filtros").hidden = true;
+  $("btn-filtros").setAttribute("aria-expanded", "false");
+  avisar(`Filtros quitados. ${$("resumen-notas").textContent}`);
+});
+// Se filtra mientras se escribe, y se dice al hacer una pausa
+let esperaNotas = 0;
+$("buscar-nota").addEventListener("input", () => {
+  pintarNotas();
+  clearTimeout(esperaNotas);
+  esperaNotas = setTimeout(() => {
+    if (document.activeElement === $("buscar-nota")) avisar($("resumen-notas").textContent);
+  }, 800);
+});
+$("buscar-nota").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  clearTimeout(esperaNotas);
+  $("resumen-notas").focus();
+});
+
+// --- Guardados ---
+function pintarGuardados() {
+  const lista = listaMarcas((m) => m.guardado);
+  $("resumen-guardados").textContent = lista.length
+    ? `${mayus(plural(lista.length, "un versículo guardado", "versículos guardados"))}. Toca uno para ir a él.`
+    : "Todavía no has guardado nada. En Leer, toca un versículo, abre Opciones y pulsa Guardar.";
+  $("lista-guardados").innerHTML = htmlGrupos(lista, porLibro, (x) => htmlElemento(x, x.m.nota ? "Nota: " + x.m.nota : ""));
+}
+
+// --- Buscar palabras en la Biblia ---
+// Da igual escribir con o sin tildes. Busca palabras enteras: "amor" no
+// encuentra "amorreo".
+const POR_PAGINA = 50;
+let resultados = null;      // { lista, version }; null si aún no se ha buscado
+let cuantos = POR_PAGINA;
+let indiceBiblia = null;    // { id, versos: [[l, c, v, " texto sin tildes "], …] }
+
+const soloPalabras = (t) => ` ${normalizar(t).replace(/[^a-z0-9]+/g, " ").trim()} `;
+
+function versosParaBuscar() {
+  if (indiceBiblia?.id !== biblia.id) {
+    const versos = [];
+    biblia.libros.forEach((caps, l) => caps.forEach((vs, c) => vs.forEach((t, v) => {
+      if (t) versos.push([l + 1, c + 1, v + 1, soloPalabras(t)]);
+    })));
+    indiceBiblia = { id: biblia.id, versos };
+  }
+  return indiceBiblia.versos;
+}
+
+function buscarPalabras() {
+  const frase = soloPalabras($("campo-buscar").value);
+  if (!frase.trim()) { resultados = null; return; }
+  const partes = $("buscar-frase").checked ? [frase] : frase.trim().split(" ").map((p) => ` ${p} `);
+  const donde = $("buscar-donde").value;
+  const vale = { todo: () => true, at: (l) => l < 40, nt: (l) => l >= 40, libro: (l) => l === pos.libro }[donde];
+  cuantos = POR_PAGINA;
+  resultados = {
+    version: biblia.id,
+    lista: versosParaBuscar().filter(([l, , , t]) => vale(l) && partes.every((p) => t.includes(p)))
+      .map(([l, c, v]) => ({ l, c, v, m: marcas[claveVersiculo(l, c, v)] || {} })),
+  };
+}
+
+function pintarBusqueda() {
+  if (resultados && resultados.version !== biblia.id) buscarPalabras();   // se cambió de versión
+  const lista = resultados?.lista || [];
+  $("resumen-busqueda").textContent = !resultados ? ""
+    : lista.length ? `${mayus(plural(lista.length, "un versículo", "versículos"))} en ${biblia.nombre}.${
+      lista.length > cuantos ? ` Se muestran los ${cuantos} primeros.` : ""}`
+      : `No está en ${biblia.nombre}. Prueba con menos palabras.`;
+  $("lista-busqueda").innerHTML = htmlGrupos(lista.slice(0, cuantos), porLibro, (x) => htmlElemento(x));
+  $("btn-mas-resultados").hidden = lista.length <= cuantos;
+}
+
+$("form-buscar").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (!biblia) return;
+  buscarPalabras();
+  pintarBusqueda();
+  if (resultados) { $("resumen-busqueda").focus(); return; }
+  avisar("Escribe una palabra");
+  $("campo-buscar").focus();
+});
+$("btn-mas-resultados").addEventListener("click", () => {
+  const primero = cuantos;
+  cuantos += POR_PAGINA;
+  pintarBusqueda();
+  $("lista-busqueda").querySelectorAll("[data-ir]")[primero]?.focus();
+});
+// Desde Leer: lo que ya esté escrito se busca directamente
+$("btn-ir-buscar").addEventListener("click", () => {
+  const texto = $("campo-pasaje").value.trim();
+  mostrarVista("buscar", false);
+  window.scrollTo(0, 0);
+  if (!texto) { $("campo-buscar").focus(); return; }
+  $("campo-buscar").value = texto;
+  $("campo-pasaje").value = "";
+  $("form-buscar").requestSubmit();
+});
+
+// --- Volver a la lista desde la que se abrió un versículo ---
+let origenLista = null;     // { vista, clave }
+function ponerOrigen(origen) {
+  origenLista = origen;
+  const b = $("btn-volver-lista");
+  b.hidden = !origen;
+  if (origen) b.textContent = `Volver a ${origen.vista === "buscar" ? "los resultados" : $("titulo-" + origen.vista).textContent}`;
+}
+$("btn-volver-lista").addEventListener("click", () => {
+  const { vista, clave } = origenLista;
+  mostrarVista(vista, false);
+  const b = $("vista-" + vista).querySelector(`[data-ir="${clave}"]`) || $("titulo-" + vista);
+  b.focus();
+  b.scrollIntoView({ block: "center" });
+  ponerOrigen(null);
+});
 
 // --- Subrayados, agrupados por color ---
 function pintarSubrayados() {
@@ -1175,7 +1506,7 @@ function reemplazarEtiqueta(vieja, nueva) {
   for (const [clave, m] of Object.entries(marcas)) {
     if (!m.etiquetas?.includes(vieja)) continue;
     const etiquetas = cambiar(m.etiquetas);
-    if (!m.color && !m.nota && !etiquetas.length) delete marcas[clave];
+    if (marcaVacia({ ...m, etiquetas })) delete marcas[clave];
     else marcas[clave] = { ...m, etiquetas, fecha: Date.now() };
     const [l, c, v] = clave.split(".").map(Number);
     if (l === pos.libro && c === pos.capitulo) repintarVersiculo(v);
@@ -1252,12 +1583,12 @@ $("btn-todas-etiquetas").addEventListener("click", () => {
 });
 
 // Tocar cualquier versículo de una lista lleva a él
-for (const id of ["lista-notas", "grupos-subrayados", "lista-etiqueta"]) {
+for (const id of ["lista-notas", "grupos-subrayados", "lista-etiqueta", "lista-guardados", "lista-busqueda"]) {
   $(id).addEventListener("click", (e) => {
     const d = e.target.closest("[data-ir]")?.dataset.ir;
     if (!d) return;
     const [l, c, v] = d.split(".").map(Number);
-    irA(l, c, v);
+    irA(l, c, v, { vista: vistaActual, clave: d });
   });
 }
 
@@ -1270,6 +1601,7 @@ addEventListener("claude:export", (e) => {
       Nota: m.nota || "",
       Subrayado: m.color || "",
       Etiquetas: (m.etiquetas || []).join(", "),
+      Guardado: m.guardado ? "sí" : "",
     };
   }));
 });
@@ -1549,7 +1881,7 @@ function refrescarVersiculo(v) {
 let vistaPorPintar = false;
 function refrescarVista() {
   vistaPorPintar = false;
-  if (!["notas", "subrayados", "etiquetas"].includes(vistaActual)) return;
+  if (!["notas", "subrayados", "etiquetas", "guardados"].includes(vistaActual)) return;
   const foco = document.activeElement;
   if (foco.id !== "buscar-etiqueta" && foco.matches("button, input, select") &&
       $("vista-" + vistaActual).contains(foco)) vistaPorPintar = true;
@@ -1572,12 +1904,13 @@ function recibirMarcas(nuevas, claves) {
     const clave = claveVersiculo(abierto.libro, abierto.capitulo, abierto.versiculo);
     if (claves.includes(clave)) refrescarOpciones(antes[clave] || {}, marcaAbierta());
   }
-  if (!opcionesVarios.hidden) pintarEtiquetasVarios();
+  if (!opcionesVarios.hidden) { pintarEtiquetasVarios(); nombrarGuardar("dv"); }
   refrescarVista();
 }
 
 // Las opciones de un versículo están abiertas y ha cambiado su marca
 function refrescarOpciones(antes, m) {
+  nombrarGuardar("dlg");
   const campo = $("dlg-nota");
   if ((antes.nota || "") !== m.nota) {
     const cursor = campo.selectionStart;
@@ -1694,6 +2027,22 @@ $("btn-salir").addEventListener("click", () => {
 // ---------------------------------------------------------------------
 // 8. ARRANQUE
 // ---------------------------------------------------------------------
+// La app se guarda entera en el dispositivo (sw.js) para abrirla sin internet
+async function prepararSinConexion() {
+  const estado = $("estado-sin-conexion");
+  if (!navigator.serviceWorker) {
+    estado.textContent = "Este navegador no permite abrir la app sin internet.";
+    return;
+  }
+  try {
+    await navigator.serviceWorker.register("sw.js");
+    await navigator.serviceWorker.ready;
+    estado.textContent = "La app ya está guardada en este dispositivo y se abre sin internet.";
+  } catch {
+    estado.textContent = "La app todavía no se ha podido guardar en este dispositivo. Vuelve a abrirla con internet.";
+  }
+}
+
 async function arrancar() {
   aplicarLetra();
   try {
@@ -1704,6 +2053,7 @@ async function arrancar() {
   }
   vistaDesdeDireccion();
   pintarSincro();
+  prepararSinConexion();
   Sincro.iniciar({ recibir: recibirMarcas, estado: pintarSincro });
 }
 arrancar();

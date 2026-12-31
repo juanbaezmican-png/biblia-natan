@@ -5,7 +5,12 @@ Lector de la Biblia pensado para usarse con **VoiceOver** en iPhone y Mac.
 - Ir a cualquier pasaje escribiendo o dictando ("Juan 3:16", "primera de Corintios 13", "San Juan tres dieciséis").
 - Versículo del día, con un botón para leer su capítulo entero.
 - Subrayados, notas y etiquetas por versículo.
-- Sección "Mis marcas" con filtros.
+- Guardados, y notas que se buscan, se ordenan (Biblia, fecha, alfabético) y se filtran (fecha, color, etiqueta).
+- Copiar y compartir uno o varios versículos, y leerlos en las otras versiones añadidas.
+- Buscar palabras en toda la Biblia.
+- Se abre sin internet después de la primera vez.
+
+Copia para Natán, a partir de la app de cristiandurango18-sys.
 
 ## Archivos
 
@@ -18,6 +23,7 @@ Lector de la Biblia pensado para usarse con **VoiceOver** en iPhone y Mac.
 | `app.js` | Todo lo que la app hace |
 | `modulos.js` | Añadir versiones desde módulos de e-Sword (.bbli, .bblx) |
 | `sincro.js` | Sincronizar las marcas entre dispositivos, con Firebase |
+| `sw.js` | Guarda la app en el dispositivo. **Al publicar cambios, subir `VERSION` y los `?v=`** |
 | `firebase/reglas.json` | Quién puede leer y escribir en la base de datos de Firebase |
 | `lib/` | [sql.js](https://github.com/sql-js/sql.js) 1.13.0 (licencia MIT), para leer los módulos |
 | `datos/rv1909.json` | Texto de la Reina-Valera 1909 (dominio público) |

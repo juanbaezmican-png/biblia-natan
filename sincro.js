@@ -24,12 +24,12 @@ const NUBE = {
 
 const Sincro = (() => {
   // ---------- Juntar los cambios de dos dispositivos ----------
-  const VACIA = { color: "", nota: "", etiquetas: [], fecha: 0 };
+  const VACIA = { color: "", nota: "", etiquetas: [], guardado: false, notaFecha: 0, fecha: 0 };
   const completa = (m) => ({ ...VACIA, ...m });
-  const estaVacia = (m) => !m.color && !m.nota && !m.etiquetas.length;
+  const estaVacia = (m) => !m.color && !m.nota && !m.etiquetas.length && !m.guardado;
   const iguales = (a, b) => {
     a = completa(a); b = completa(b);
-    return a.color === b.color && a.nota === b.nota &&
+    return a.color === b.color && a.nota === b.nota && !!a.guardado === !!b.guardado &&
       [...a.etiquetas].sort().join("\n") === [...b.etiquetas].sort().join("\n");
   };
 
@@ -49,7 +49,10 @@ const Sincro = (() => {
     // Una etiqueta que ya estaba sigue si nadie la quitó; una nueva entra
     const etiquetas = [...new Set([...a.etiquetas, ...n.etiquetas])].filter((t) =>
       !b.etiquetas.includes(t) || (a.etiquetas.includes(t) && n.etiquetas.includes(t)));
-    return { color, nota: juntarNota(b.nota, a.nota, n.nota), etiquetas, fecha: Math.max(a.fecha, n.fecha) };
+    // Guardado: manda quien lo haya cambiado
+    const guardado = a.guardado === b.guardado ? n.guardado : a.guardado;
+    return { color, nota: juntarNota(b.nota, a.nota, n.nota), etiquetas, guardado,
+      notaFecha: Math.max(a.notaFecha, n.notaFecha), fecha: Math.max(a.fecha, n.fecha) };
   }
 
   function juntar(base, aqui, nube) {
