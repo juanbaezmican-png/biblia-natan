@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="iconos/icono-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Inter:wght@400;600&display=swap">
-<link rel="stylesheet" href="estilos.css?v=24">
+<link rel="stylesheet" href="estilos.css?v=25">
 </head>
 <body>
 <!--
@@ -67,6 +67,8 @@
         </div>
       </div>
       <ol id="versiculos" class="versiculos"></ol>
+      <!-- Solo con las versiones que vienen de API.Bible -->
+      <p id="derechos" class="ayuda" hidden><span id="derechos-texto"></span> <a href="https://api.bible">Texto de API.Bible</a></p>
     </div>
 
 
@@ -195,6 +197,17 @@
           <button type="button" id="btn-salir">Salir de la cuenta</button>
         </div>
       </div>
+
+      <h3 id="titulo-api">Nueva Traducción Viviente y La Biblia de las Américas</h3>
+      <p class="ayuda">Tienen derechos de autor y llegan por internet desde <a href="https://api.bible">API.Bible</a>, el servicio de la Sociedad Bíblica Americana, con una clave personal gratuita. La clave se guarda solo en este dispositivo. Los últimos capítulos que leas se pueden volver a leer sin internet.</p>
+      <p id="api-estado" class="ayuda" tabindex="-1"></p>
+      <form id="form-clave">
+        <label for="campo-clave">Clave de API.Bible</label>
+        <input id="campo-clave" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+        <div class="fila"><button type="submit" id="btn-guardar-clave" class="principal">Guardar clave</button></div>
+      </form>
+      <button type="button" id="btn-quitar-clave" hidden>Quitar la clave</button>
+      <ul id="api-derechos" class="ayuda"></ul>
 
       <h3>Biblias y diccionarios</h3>
       <p class="ayuda">Añade módulos de e-Sword: Biblias (.bbli, .bblx) o diccionarios como el Strong (.lexi, .dcti). Se guardan solo en este dispositivo y no se suben a internet.</p>
@@ -396,10 +409,11 @@
      ("Nota guardada", "Juan 3 cargado"...). Es invisible en pantalla. -->
 <div id="avisos" class="solo-lector" aria-live="polite" role="status"></div>
 
-<script src="libros.js?v=24"></script>
-<script src="versiculo-dia.js?v=24"></script>
-<script src="modulos.js?v=24"></script>
-<script src="sincro.js?v=24"></script>
-<script src="app.js?v=24"></script>
+<script src="libros.js?v=25"></script>
+<script src="versiculo-dia.js?v=25"></script>
+<script src="modulos.js?v=25"></script>
+<script src="enlinea.js?v=25"></script>
+<script src="sincro.js?v=25"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>

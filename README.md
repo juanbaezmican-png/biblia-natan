@@ -23,6 +23,7 @@ Copia para Natán, a partir de la app de cristiandurango18-sys.
 | `versiculo-dia.js` | La lista de pasajes del versículo del día |
 | `app.js` | Todo lo que la app hace |
 | `modulos.js` | Añadir versiones desde módulos de e-Sword (.bbli, .bblx) |
+| `enlinea.js` | NTV y LBLA, capítulo a capítulo, desde [API.Bible](https://api.bible) con una clave personal |
 | `sincro.js` | Sincronizar las marcas entre dispositivos, con Firebase |
 | `sw.js` | Guarda la app en el dispositivo. **Al publicar cambios, subir `VERSION` y los `?v=`** |
 | `firebase/reglas.json` | Quién puede leer y escribir en la base de datos de Firebase |
@@ -34,9 +35,10 @@ Copia para Natán, a partir de la app de cristiandurango18-sys.
 ## Derechos de autor
 
 Este repositorio solo contiene textos de dominio público o con licencia libre. Las versiones con
-derechos de autor (RVR1960, NTV, LBLA…) no se suben nunca aquí: se
-cargan desde un archivo en el propio dispositivo (Ajustes → Añadir versión
-desde un archivo) y se guardan solo ahí, en IndexedDB.
+derechos de autor (RVR1960, NTV, LBLA…) no se suben nunca aquí. La NTV y la
+LBLA llegan desde API.Bible, con la clave que cada persona escribe en Ajustes;
+otras se cargan desde un archivo en el propio dispositivo. Los textos y la clave
+se guardan solo ahí. **No poner nunca la clave en el código.**
 
 Texto de la RV1909 obtenido de [scrollmapper/bible_databases](https://github.com/scrollmapper/bible_databases).
 En esa copia, 12 capítulos dejaban versículos vacíos al final porque su texto

@@ -73,14 +73,14 @@ const INCLUIDAS = [
   { id: "rv1909", nombre: "Reina-Valera 1909", abrev: "RV1909" },
   { id: "nbv", nombre: "Nueva Biblia Viva", abrev: "NBV" },
 ];
-const todasLasVersiones = () => [...INCLUIDAS, ...Modulos.lista()];
+const todasLasVersiones = () => [...INCLUIDAS, ...EnLinea.lista(), ...Modulos.lista()];
 const cargadas = {};       // las incluidas que ya se han descargado
 
 // Con { avance: false } no toca el título: se está leyendo otra versión
 async function cargarBiblia(id, { avance = true } = {}) {
   if (cargadas[id]) return cargadas[id];
   const titulo = $("titulo-capitulo");
-  const resp = await fetch(`datos/${id}.json?v=24`);
+  const resp = await fetch(`datos/${id}.json?v=25`);
   if (!resp.ok) throw new Error("No se pudo descargar el texto");
   // Leemos poco a poco para enseñar cuánto lleva descargado
   const lector = resp.body.getReader();
@@ -96,6 +96,20 @@ async function cargarBiblia(id, { avance = true } = {}) {
   const texto = await new Blob(trozos).text();
   const datos = JSON.parse(texto);
   return cargadas[id] = { ...datos, ...INCLUIDAS.find((v) => v.id === id) };
+}
+
+// Las de API.Bible llegan capítulo a capítulo (enlinea.js). La RV1909, que
+// siempre está, dice cuántos capítulos tiene cada libro y suple lo que falte.
+async function versionEnLinea(id) {
+  return EnLinea.version(id, await cargarBiblia("rv1909", { avance: false }));
+}
+
+// Un versículo para enseñarlo fuera de Leer: en una versión de internet
+// puede que su capítulo no esté, y entonces se da el de la RV1909
+function versoSuelto(l, c, v) {
+  const texto = biblia.libros[l - 1]?.[c - 1]?.[dondeEsta(biblia, l, c, v) - 1];
+  if (texto || !biblia.enLinea || biblia.libros[l - 1][c - 1].length) return { texto, version: biblia };
+  return { texto: cargadas.rv1909.libros[l - 1][c - 1][v - 1], version: cargadas.rv1909 };
 }
 
 // ---------------------------------------------------------------------
@@ -275,6 +289,7 @@ function mostrarCapitulo({ enfocar = true, versiculo = null } = {}) {
     $("versiculos").setAttribute("aria-label", "Versículos");
   }
 
+  pintarDerechos();
   rellenarRango();
   // Botones de capítulo anterior y siguiente, con el nombre del capítulo
   // ("Juan 4"), para saber a dónde llevan antes de tocarlos
@@ -307,10 +322,43 @@ function mostrarCapitulo({ enfocar = true, versiculo = null } = {}) {
   }
 }
 
-function irA(libro, capitulo, versiculo = null, desde = null) {
-  ponerOrigen(desde);
+// Los derechos de las versiones de API.Bible, al final del capítulo
+function pintarDerechos() {
+  $("derechos").hidden = !biblia.enLinea;
+  if (!biblia.enLinea) return;
+  $("derechos-texto").textContent = `${biblia.abrev}. ${EnLinea.derechos(biblia, pos.libro, pos.capitulo)}`;
+  EnLinea.contar(biblia, pos.libro, pos.capitulo);
+}
+
+// Con una versión de internet puede haber que esperar al capítulo. Mientras
+// llega no se mueve nada; si no llega, se dice y se sigue donde se estaba.
+// `despues` se hace cuando el capítulo ya está abierto.
+let viaje = 0;
+function irA(libro, capitulo, versiculo = null, desde = null, despues = null) {
   const caps = biblia.libros[libro - 1].length;
   capitulo = Math.min(Math.max(1, capitulo), caps);
+  const este = ++viaje;
+  if (!EnLinea.falta(biblia, libro, capitulo)) {
+    abrirCapitulo(libro, capitulo, versiculo, desde);
+    despues?.();
+    return;
+  }
+  const version = biblia;
+  const sigue = () => este === viaje && biblia === version;
+  const tarda = setTimeout(() => { if (sigue()) avisar(`Cargando ${habladoLibro(libro)} ${capitulo}`); }, 800);
+  EnLinea.traer(version, libro, capitulo).then(() => {
+    clearTimeout(tarda);
+    if (!sigue()) return;
+    abrirCapitulo(libro, capitulo, versiculo, desde);
+    despues?.();
+  }, (err) => {
+    clearTimeout(tarda);
+    if (sigue()) avisar(`No se puede abrir ${habladoLibro(libro)} ${capitulo} en ${version.nombre}. ${err.message} Puedes elegir otra versión.`);
+  });
+}
+
+function abrirCapitulo(libro, capitulo, versiculo, desde) {
+  ponerOrigen(desde);
   const nVers = biblia.libros[libro - 1][capitulo - 1].length;
   if (versiculo) versiculo = dondeEsta(biblia, libro, capitulo, Math.min(Math.max(1, versiculo), nVers));
   pos = { libro, capitulo };
@@ -352,8 +400,8 @@ let delDia = null;         // { libro, capitulo, versiculo }
 // La RV1909 trae dentro del texto el título del salmo, con la primera
 // palabra en mayúsculas ("Salmo de David. JEHOVÁ es mi pastor"), y en el
 // 119 la letra hebrea ("Nun. Lámpara es á mis pies"). Aquí sobran.
-function sinTituloDeSalmo(texto, { libro, capitulo, versiculo }) {
-  if (biblia.id !== "rv1909" || libro !== 19) return texto;
+function sinTituloDeSalmo(texto, { libro, capitulo, versiculo }, version) {
+  if (version.id !== "rv1909" || libro !== 19) return texto;
   if (capitulo === 119) return texto.replace(/^\p{L}+\. /u, "");
   if (versiculo !== 1) return texto;
   return texto.replace(/^.*?[.:] ([¡¿]?\p{Lu})(\p{Lu}+)(?!\p{L})/u,
@@ -363,12 +411,13 @@ function sinTituloDeSalmo(texto, { libro, capitulo, versiculo }) {
 function pintarVersiculoDelDia() {
   delDia = versiculoDelDia(new Date());
   const { libro, capitulo, versiculo } = delDia;
-  const texto = biblia.libros[libro - 1]?.[capitulo - 1]?.[dondeEsta(biblia, libro, capitulo, versiculo) - 1];
+  const { texto, version } = versoSuelto(libro, capitulo, versiculo);
   // Hay versiones sin todos los libros, por ejemplo solo el Nuevo Testamento
   $("caja-dia").hidden = !texto;
   if (!texto) return;
-  $("dia-texto").innerHTML = versalitas(esc(sinTituloDeSalmo(texto, delDia)));
-  $("dia-referencia").textContent = referenciaHablada(libro, capitulo, versiculo);
+  $("dia-texto").innerHTML = versalitas(esc(sinTituloDeSalmo(texto, delDia, version)));
+  $("dia-referencia").textContent = referenciaHablada(libro, capitulo, versiculo) +
+    (version === biblia ? "" : `, ${version.nombre}`);
 }
 
 $("btn-dia").addEventListener("click", () => irA(delDia.libro, delDia.capitulo));
@@ -391,14 +440,14 @@ $("form-ir").addEventListener("submit", (e) => {
     return;
   }
   campo.value = "";
-  irA(p.libro, p.capitulo, p.versiculo);
-  if (p.hasta && p.hasta > p.versiculo) {
+  irA(p.libro, p.capitulo, p.versiculo, null, () => {
+    if (!p.hasta || p.hasta <= p.versiculo) return;
     // "Juan 3:16-18": vamos al 16 y dejamos seleccionados del 16 al 18
     const nVers = biblia.libros[pos.libro - 1][pos.capitulo - 1].length;
     seleccionarRango(p.versiculo, Math.min(p.hasta, nVers));
     $("v-" + p.versiculo)?.focus();
     avisar(`${p.versiculo} al ${Math.min(p.hasta, nVers)} seleccionados`);
-  }
+  });
 });
 
 $("btn-anterior").addEventListener("click", () => pasarCapitulo(-1));
@@ -627,7 +676,7 @@ function abrirVersiculo(libro, capitulo, versiculo) {
 // ---------------------------------------------------------------------
 let originales = null;     // la promesa de { versos, palabras }
 function cargarOriginales() {
-  originales ||= fetch("datos/originales.json?v=24").then((r) => {
+  originales ||= fetch("datos/originales.json?v=25").then((r) => {
     if (!r.ok) throw new Error("No se pudo descargar");
     return r.json();
   }).catch((err) => { originales = null; throw err; });
@@ -860,18 +909,27 @@ async function leerOtrasVersiones(prefijo) {
   const otras = todasLasVersiones().filter((v) => v.id !== versionId);
   avisar("Buscando en las otras versiones");
   let html = "";
+  const { libro, capitulo } = pos;
+  const leidas = [];
   for (const { id, nombre } of otras) {
-    let texto = "";
+    let texto = "", nota = "";
     try {
-      const version = INCLUIDAS.some((v) => v.id === id) ? await cargarBiblia(id, { avance: false }) : await Modulos.leer(id);
+      const version = INCLUIDAS.some((v) => v.id === id) ? await cargarBiblia(id, { avance: false })
+        : EnLinea.es(id) ? await versionEnLinea(id) : await Modulos.leer(id);
+      if (EnLinea.falta(version, libro, capitulo)) await EnLinea.traer(version, libro, capitulo);
       texto = textoDe(version, lista);
-    } catch {}
-    html += `<h4 tabindex="-1">${esc(nombre)}</h4><p>${versalitas(esc(texto || "No está en esta versión."))}</p>`;
+      if (version.enLinea) {
+        leidas.push(version);
+        nota = `<p class="ayuda">${esc(EnLinea.derechos(version, libro, capitulo))}</p>`;
+      }
+    } catch (err) { if (EnLinea.es(id)) texto = err.message; }
+    html += `<h4 tabindex="-1">${esc(nombre)}</h4><p>${versalitas(esc(texto || "No está en esta versión."))}</p>${nota}`;
   }
   // Mientras se cargaban se ha podido ir a otro sitio
   if (!hayOpciones() || JSON.stringify([pos, versiculosDe(prefijo), versionId]) !== leyendo) return;
   caja.innerHTML = html;
   caja.firstElementChild.focus();
+  leidas.forEach((v) => EnLinea.contar(v, libro, capitulo));
 }
 
 // Que pulsar Intro dentro de las opciones no haga cosas raras
@@ -1218,12 +1276,13 @@ const plural = (n, uno, varios) => (n === 1 ? uno : `${n} ${varios}`);
 
 // Un elemento de lista: al tocarlo se va al versículo
 function htmlElemento({ l, c, v, m }, principal, detalle) {
-  const texto = biblia.libros[l - 1]?.[c - 1]?.[dondeEsta(biblia, l, c, v) - 1] || "(No está en esta versión)";
+  const suelto = versoSuelto(l, c, v);
+  const texto = suelto.texto || "(No está en esta versión)";
   const extracto = texto.length > 160 ? texto.slice(0, 160) + "…" : texto;
   return `<li class="${m.color ? "c-" + m.color : ""}"><button type="button" data-ir="${l}.${c}.${v}">
     <span class="ref" aria-label="${esc(referenciaHablada(l, c, v))}">${esc(referencia(l, c, v))}</span>
     ${principal ? `<span class="principal-txt">${esc(principal)}</span>` : ""}
-    <span class="extracto"><span class="txt">${esc(extracto)}</span></span>
+    <span class="extracto"><span class="txt">${esc(extracto)}</span>${suelto.version === biblia ? "" : ` (${suelto.version.abrev})`}</span>
     ${detalle ? `<span class="detalle">${esc(detalle)}</span>` : ""}
   </button></li>`;
 }
@@ -1371,13 +1430,18 @@ let indiceBiblia = null;    // { id, versos: [[l, c, v, " texto sin tildes "], �
 
 const soloPalabras = (t) => ` ${normalizar(t).replace(/[^a-z0-9]+/g, " ").trim()} `;
 
+// Las versiones de internet no están enteras en el dispositivo: con ellas se
+// busca en la RV1909, y se dice
+const dondeBuscar = () => (biblia.enLinea ? cargadas.rv1909 : biblia);
+
 function versosParaBuscar() {
-  if (indiceBiblia?.id !== biblia.id) {
+  const version = dondeBuscar();
+  if (indiceBiblia?.id !== version.id) {
     const versos = [];
-    biblia.libros.forEach((caps, l) => caps.forEach((vs, c) => vs.forEach((t, v) => {
+    version.libros.forEach((caps, l) => caps.forEach((vs, c) => vs.forEach((t, v) => {
       if (t) versos.push([l + 1, c + 1, v + 1, soloPalabras(t)]);
     })));
-    indiceBiblia = { id: biblia.id, versos };
+    indiceBiblia = { id: version.id, versos };
   }
   return indiceBiblia.versos;
 }
@@ -1390,20 +1454,20 @@ function buscarPalabras() {
   const vale = { todo: () => true, at: (l) => l < 40, nt: (l) => l >= 40, libro: (l) => l === pos.libro }[donde];
   cuantos = POR_PAGINA;
   resultados = {
-    version: biblia.id,
+    version: dondeBuscar().id,
     lista: versosParaBuscar().filter(([l, , , t]) => vale(l) && partes.every((p) => t.includes(p)))
       .map(([l, c, v]) => ({ l, c, v, m: marcas[claveVersiculo(l, c, v)] || {} })),
   };
 }
 
 function pintarBusqueda() {
-  if (resultados && !resultados.palabra && resultados.version !== biblia.id) buscarPalabras();   // se cambió de versión
+  if (resultados && !resultados.palabra && resultados.version !== dondeBuscar().id) buscarPalabras();   // se cambió de versión
   const lista = resultados?.lista || [];
   $("resumen-busqueda").textContent = !resultados ? ""
-    : lista.length ? `${mayus(plural(lista.length, "un versículo", "versículos"))} ${resultados.palabra ? `con ${resultados.palabra}` : `en ${biblia.nombre}`}.${
+    : lista.length ? `${mayus(plural(lista.length, "un versículo", "versículos"))} ${resultados.palabra ? `con ${resultados.palabra}` : `en ${dondeBuscar().nombre}`}.${
       lista.length > cuantos ? ` Se muestran los ${cuantos} primeros.` : ""}`
       : resultados.palabra ? "No aparece en la Reina-Valera 1909."
-      : `No está en ${biblia.nombre}. Prueba con menos palabras.`;
+      : `No está en ${dondeBuscar().nombre}. Prueba con menos palabras.`;
   $("lista-busqueda").innerHTML = htmlGrupos(lista.slice(0, cuantos), porLibro, (x) => htmlElemento(x));
   $("btn-mas-resultados").hidden = lista.length <= cuantos;
 }
@@ -1674,8 +1738,9 @@ addEventListener("claude:export", (e) => {
 
 // ---------------------------------------------------------------------
 // VERSIONES DE LA BIBLIA
-// La RV1909 y la NBV vienen con la app. Las demás (RVR1960, NTV…) se añaden desde
-// un archivo de e-Sword y se guardan solo en este dispositivo.
+// La RV1909 y la NBV vienen con la app. La NTV y la LBLA llegan de API.Bible, con
+// una clave personal. Otras se añaden desde un archivo de e-Sword. Unas y otras
+// se guardan solo en este dispositivo.
 // ---------------------------------------------------------------------
 function rellenarVersiones() {
   $("sel-version").innerHTML = todasLasVersiones().map((v) =>
@@ -1689,14 +1754,25 @@ function rellenarVersiones() {
     : `<li class="ayuda">Todavía no has añadido ninguna.</li>`;
 }
 
+let cambioDeVersion = 0;
 async function usarVersion(id, { enfocar = false } = {}) {
   let nueva = null;
-  if (!INCLUIDAS.some((v) => v.id === id)) {
+  const este = ++cambioDeVersion;
+  if (EnLinea.es(id)) {
+    nueva = await versionEnLinea(id);
+    // Mientras llega se ha podido pasar a otro capítulo
+    while (EnLinea.falta(nueva, pos.libro, pos.capitulo)) {
+      const { libro, capitulo } = pos;
+      await EnLinea.traer(nueva, libro, capitulo);
+      if (libro === pos.libro && capitulo === pos.capitulo) break;
+    }
+  } else if (!INCLUIDAS.some((v) => v.id === id)) {
     try { nueva = await Modulos.leer(id); } catch {}
   }
   if (!nueva) {
     nueva = await cargarBiblia(INCLUIDAS.some((v) => v.id === id) ? id : "rv1909");
   }
+  if (este !== cambioDeVersion) return false;     // se ha elegido otra cosa mientras tanto
   biblia = nueva;
   versionId = biblia.id;
   almacen.guardar("version", versionId);
@@ -1710,11 +1786,59 @@ async function usarVersion(id, { enfocar = false } = {}) {
   cerrarOpciones();
   mostrarCapitulo({ enfocar });
   if (vistaActual !== "leer") pintarVista(vistaActual);
+  return true;
 }
 
 $("sel-version").addEventListener("change", async (e) => {
-  await usarVersion(e.target.value);
-  avisar(biblia.nombre);
+  const elegida = e.target.value;
+  try {
+    if (await usarVersion(elegida)) avisar(biblia.nombre);
+    else $("sel-version").value = versionId;
+  } catch (err) {
+    $("sel-version").value = versionId;
+    avisar(`No se puede abrir ${todasLasVersiones().find((v) => v.id === elegida)?.nombre || "esa versión"}. ${err.message} Sigues en ${biblia.nombre}.`);
+  }
+});
+
+// --- La clave de API.Bible (NTV, LBLA…) ---
+function pintarEnLinea() {
+  const hay = !!EnLinea.clave();
+  const biblias = EnLinea.lista();
+  $("form-clave").hidden = hay;
+  $("btn-quitar-clave").hidden = !hay;
+  $("api-estado").textContent = !hay ? "Todavía no has puesto la clave."
+    : biblias.length ? `Clave guardada en este dispositivo. Ya puedes elegir en Leer: ${enumerar(biblias.map((v) => v.nombre))}.`
+    : "La clave funciona, pero en tu cuenta de API.Bible no está elegida ninguna de estas Biblias. Elígelas allí, quita la clave y vuelve a ponerla.";
+  $("api-derechos").innerHTML = biblias.map((v) =>
+    `<li><strong>${esc(v.nombre)} (${esc(v.abrev)})</strong>. ${esc(v.derechos.replace(/\.?$/, "."))} Usado con permiso.</li>`).join("");
+}
+
+$("form-clave").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const campo = $("campo-clave");
+  if (!campo.value.trim()) { avisar("Escribe o pega la clave"); campo.focus(); return; }
+  avisar("Comprobando la clave");
+  $("btn-guardar-clave").disabled = true;
+  try {
+    await EnLinea.guardarClave(campo.value);
+    campo.value = "";
+    rellenarVersiones();
+    // Primero el foco y después esconder el formulario
+    $("api-estado").focus();
+    pintarEnLinea();
+  } catch (err) {
+    $("api-estado").textContent = `No se ha guardado la clave. ${err.message}`;
+    $("api-estado").focus();
+  } finally { $("btn-guardar-clave").disabled = false; }
+});
+
+$("btn-quitar-clave").addEventListener("click", async () => {
+  if (EnLinea.es(versionId)) await usarVersion("rv1909");
+  await EnLinea.olvidar();
+  rellenarVersiones();
+  $("api-estado").focus();
+  pintarEnLinea();
+  $("api-estado").textContent = "Clave quitada, y borrados los capítulos guardados de esas Biblias.";
 });
 
 $("btn-anadir-version").addEventListener("click", () => $("archivo-version").click());
@@ -2162,13 +2286,23 @@ async function prepararSinConexion() {
 async function arrancar() {
   aplicarLetra();
   try {
-    await usarVersion(versionId);
+    try { await usarVersion(versionId); }
+    catch (err) {
+      // Una versión de internet sin internet: se abre la RV1909, pero la
+      // próxima vez se vuelve a intentar con la que estaba elegida
+      const elegida = EnLinea.lista().find((v) => v.id === versionId);
+      if (!elegida) throw err;
+      await usarVersion("rv1909");
+      almacen.guardar("version", elegida.id);
+      setTimeout(() => avisar(`No se puede abrir ${elegida.nombre}. ${err.message} Se abre la Reina-Valera 1909.`), 1500);
+    }
   } catch (err) {
     $("titulo-capitulo").textContent = "No se pudo cargar la Biblia. Comprueba la conexión y vuelve a abrir la app.";
     return;
   }
   vistaDesdeDireccion();
   pintarSincro();
+  pintarEnLinea();
   prepararSinConexion();
   Sincro.iniciar({ recibir: recibirMarcas, estado: pintarSincro });
 }
