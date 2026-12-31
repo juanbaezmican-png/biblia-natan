@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="iconos/icono-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Inter:wght@400;600&display=swap">
-<link rel="stylesheet" href="estilos.css?v=22">
+<link rel="stylesheet" href="estilos.css?v=23">
 </head>
 <body>
 <!--
@@ -91,9 +91,8 @@
       <form id="form-versiculo">
         <h2 id="dlg-titulo" tabindex="-1"></h2>
         <p id="dlg-texto" class="dlg-texto"></p>
-        <!-- Solo con Biblias que traen números Strong -->
         <details id="dlg-strong" class="dlg-strong" hidden>
-          <summary>Palabras originales (Strong)</summary>
+          <summary id="dlg-strong-titulo"></summary>
           <ul id="dlg-palabras" class="palabras"></ul>
         </details>
         <p id="dlg-strong-aviso" class="ayuda aviso-strong" hidden></p>
@@ -208,8 +207,11 @@
       <h3>Usar sin internet</h3>
       <p id="estado-sin-conexion" class="ayuda">Guardando la app en este dispositivo…</p>
 
+      <h3>Griego y hebreo</h3>
+      <p class="ayuda">La pronunciación es aproximada. Las palabras vienen de la Reina-Valera 1909 con números Strong (open-bibles, dominio público) y del diccionario de Strong de Open Scriptures (licencia CC BY-SA).</p>
+
       <h3>Cómo marcar</h3>
-      <p class="ayuda">Toca dos veces un versículo para seleccionarlo. Puedes seleccionar varios. Después toca "Opciones", abajo: se abren al final del capítulo, para subrayar, escribir una nota, poner etiquetas, guardar, copiar, compartir o escuchar otras versiones; si es uno solo, también para ver sus palabras originales (Strong). También puedes usar "Seleccionar rango" o escribir un rango como "Juan 3:16-18".</p>
+      <p class="ayuda">Toca dos veces un versículo para seleccionarlo. Puedes seleccionar varios. Después toca "Opciones", abajo: se abren al final del capítulo, para subrayar, escribir una nota, poner etiquetas, guardar, copiar, compartir o escuchar otras versiones; si es uno solo, también para ver sus palabras en griego o hebreo. También puedes usar "Seleccionar rango" o escribir un rango como "Juan 3:16-18".</p>
 
       <h3>Versículos marcados</h3>
       <fieldset>
@@ -341,9 +343,9 @@
 
   <!-- ======== VISTA: DICCIONARIO STRONG ======== -->
   <section id="vista-diccionario" class="vista" aria-labelledby="titulo-diccionario" hidden>
-    <h2 id="titulo-diccionario" tabindex="-1">Diccionario Strong</h2>
+    <h2 id="titulo-diccionario" tabindex="-1">Griego y hebreo</h2>
     <div id="dic-vacio" hidden>
-      <p>Todavía no has añadido ningún diccionario. Añade un módulo de e-Sword (por ejemplo, un archivo .lexi). Se guarda solo en este dispositivo.</p>
+      <p>No se ha podido cargar el diccionario. Comprueba la conexión y vuelve a entrar, o añade un módulo de e-Sword (por ejemplo, un archivo .lexi).</p>
       <button type="button" id="btn-dic-anadir" class="principal">Añadir diccionario desde un archivo</button>
     </div>
     <div id="dic-contenido" hidden>
@@ -357,7 +359,7 @@
           <input id="campo-dic" type="text" autocomplete="off" autocapitalize="off" enterkeyhint="search">
           <button type="submit">Buscar</button>
         </div>
-        <p class="ayuda">Por ejemplo: G26, H1, griego 25 o amor.</p>
+        <p class="ayuda">Por ejemplo: amor, agápe, griego 25 o H1.</p>
       </form>
       <p id="dic-resumen" class="ayuda" tabindex="-1"></p>
       <ul id="dic-resultados" class="lista-marcas"></ul>
@@ -369,6 +371,7 @@
         <h3 id="dic-titulo" tabindex="-1"></h3>
         <p id="dic-original" class="dic-original"></p>
         <div id="dic-cuerpo" class="dic-cuerpo"></div>
+        <button type="button" id="btn-dic-usos">Ver los versículos donde aparece</button>
       </div>
     </div>
   </section>
@@ -390,10 +393,10 @@
      ("Nota guardada", "Juan 3 cargado"...). Es invisible en pantalla. -->
 <div id="avisos" class="solo-lector" aria-live="polite" role="status"></div>
 
-<script src="libros.js?v=22"></script>
-<script src="versiculo-dia.js?v=22"></script>
-<script src="modulos.js?v=22"></script>
-<script src="sincro.js?v=22"></script>
-<script src="app.js?v=22"></script>
+<script src="libros.js?v=23"></script>
+<script src="versiculo-dia.js?v=23"></script>
+<script src="modulos.js?v=23"></script>
+<script src="sincro.js?v=23"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>

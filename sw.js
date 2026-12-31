@@ -8,11 +8,11 @@
 // llevan los "?v=" de index.html y app.js): así cada dispositivo descarga
 // lo nuevo y lo usa la siguiente vez que se abra la app.
 // =====================================================================
-const VERSION = 22;
+const VERSION = 23;
 const CAJA = `biblia-${VERSION}`;
 const ARCHIVOS = [
   "./", "estilos.css", "libros.js", "versiculo-dia.js", "modulos.js", "sincro.js", "app.js",
-  "manifest.webmanifest", "datos/rv1909.json", "lib/sql-wasm.js", "lib/sql-wasm.wasm",
+  "manifest.webmanifest", "datos/rv1909.json", "datos/originales.json", "lib/sql-wasm.js", "lib/sql-wasm.wasm",
   "iconos/icono-180.png", "iconos/icono-192.png", "iconos/icono-512.png",
 ];
 

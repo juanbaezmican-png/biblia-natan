@@ -7,6 +7,7 @@ Lector de la Biblia pensado para usarse con **VoiceOver** en iPhone y Mac.
 - Subrayados, notas y etiquetas por versículo.
 - Guardados, y notas que se buscan, se ordenan (Biblia, fecha, alfabético) y se filtran (fecha, color, etiqueta).
 - Copiar y compartir uno o varios versículos, y leerlos en las otras versiones añadidas.
+- Griego y hebreo en español: de cada palabra a su original, cómo suena, cómo se traduce, de dónde viene y dónde aparece.
 - Buscar palabras en toda la Biblia.
 - Se abre sin internet después de la primera vez.
 
@@ -26,6 +27,7 @@ Copia para Natán, a partir de la app de cristiandurango18-sys.
 | `sw.js` | Guarda la app en el dispositivo. **Al publicar cambios, subir `VERSION` y los `?v=`** |
 | `firebase/reglas.json` | Quién puede leer y escribir en la base de datos de Firebase |
 | `lib/` | [sql.js](https://github.com/sql-js/sql.js) 1.13.0 (licencia MIT), para leer los módulos |
+| `datos/originales.json` | Griego y hebreo, hecho con `herramientas/hacer_originales.py`. Licencia CC BY-SA, por incluir datos de [Open Scriptures](https://github.com/openscriptures/strongs) |
 | `datos/rv1909.json` | Texto de la Reina-Valera 1909 (dominio público) |
 
 ## Derechos de autor

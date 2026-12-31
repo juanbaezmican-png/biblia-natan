@@ -69,9 +69,10 @@ const referenciaHablada = (l, c, v) =>
 // ---------------------------------------------------------------------
 // 2. CARGAR EL TEXTO DE LA BIBLIA
 // ---------------------------------------------------------------------
-async function cargarBiblia() {
+// Con { avance: false } no toca el título: se está leyendo otra versión
+async function cargarBiblia({ avance = true } = {}) {
   const titulo = $("titulo-capitulo");
-  const resp = await fetch("datos/rv1909.json?v=22");
+  const resp = await fetch("datos/rv1909.json?v=23");
   if (!resp.ok) throw new Error("No se pudo descargar el texto");
   // Leemos poco a poco para enseñar cuánto lleva descargado
   const lector = resp.body.getReader();
@@ -82,7 +83,7 @@ async function cargarBiblia() {
     if (done) break;
     trozos.push(value);
     recibido += value.length;
-    titulo.textContent = `Cargando la Biblia… ${(recibido / 1e6).toFixed(1)} MB`;
+    if (avance) titulo.textContent = `Cargando la Biblia… ${(recibido / 1e6).toFixed(1)} MB`;
   }
   const texto = await new Blob(trozos).text();
   const datos = JSON.parse(texto);
@@ -591,29 +592,66 @@ function abrirVersiculo(libro, capitulo, versiculo) {
   mostrarOpciones(opcionesUno, $("dlg-titulo"));
 }
 
-// Palabras del versículo con su número Strong: cada una es un botón
-// que lleva a su definición en el diccionario
-function pintarPalabrasStrong(libro, capitulo, versiculo) {
-  const palabras = biblia.strong?.[libro - 1]?.[capitulo - 1]?.[versiculo - 1];
-  $("dlg-strong").hidden = !palabras?.length;
-  $("dlg-strong").open = false;
-  // Si esta versión no tiene números Strong, decimos cómo conseguirlos
-  const aviso = $("dlg-strong-aviso");
+// ---------------------------------------------------------------------
+// GRIEGO Y HEBREO
+// datos/originales.json dice qué palabra original hay detrás de cada
+// palabra de la Reina-Valera 1909, y de cada una cómo suena, cómo se
+// traduce y de dónde viene. Sirve también al leer otra versión.
+// ---------------------------------------------------------------------
+let originales = null;     // la promesa de { versos, palabras }
+function cargarOriginales() {
+  originales ||= fetch("datos/originales.json?v=23").then((r) => {
+    if (!r.ok) throw new Error("No se pudo descargar");
+    return r.json();
+  }).catch((err) => { originales = null; throw err; });
+  return originales;
+}
+
+// [["de tal manera", ["G3779"]], ["amó", ["G25"]], …]
+async function palabrasDeRV(libro, capitulo, versiculo) {
+  rv1909 ||= await cargarBiblia({ avance: false });
+  const { versos } = await cargarOriginales();
+  const grupos = versos[libro - 1]?.[capitulo - 1]?.[versiculo - 1];
+  const texto = rv1909.libros[libro - 1]?.[capitulo - 1]?.[versiculo - 1];
+  if (!grupos || !texto) return [];
+  const palabras = [...texto.matchAll(/[\p{L}\p{N}_]+/gu)];
+  let i = 0;
+  return grupos.split(" ").map((g) => {
+    const [, n, nums] = /^(\d+)(.*)$/.exec(g);
+    const primera = palabras[i], ultima = palabras[i += +n, i - 1];
+    return [texto.slice(primera.index, ultima.index + ultima[0].length), nums ? nums.split(",") : []];
+  });
+}
+
+// Palabras del versículo: cada una es un botón que lleva a su ficha.
+// "amó: agapáo"
+async function pintarPalabrasStrong(libro, capitulo, versiculo) {
+  const caja = $("dlg-strong"), aviso = $("dlg-strong-aviso");
+  caja.hidden = false;
+  caja.open = false;
   aviso.hidden = true;
-  if (!palabras?.length) {
-    const conStrong = Modulos.lista().find((v) => v.strong);
-    if (/strong/i.test(biblia.nombre) && !biblia.strong) {
-      aviso.textContent = "Esta versión se añadió con una versión anterior de la app. Para ver las palabras originales, vuelve a añadir su archivo en Ajustes.";
-      aviso.hidden = false;
-    } else if (conStrong) {
-      aviso.textContent = `Las palabras originales (Strong) están en la versión ${conStrong.nombre}. Cámbiala en "Versión" para verlas.`;
+  const propias = biblia.strong?.[libro - 1]?.[capitulo - 1]?.[versiculo - 1];
+  const deOtra = !propias?.length && biblia.id !== "rv1909";
+  $("dlg-strong-titulo").textContent = `Palabras en ${libro < 40 ? "hebreo" : "griego"}${deOtra ? ", con la Reina-Valera 1909" : ""}`;
+  $("dlg-palabras").innerHTML = "";
+  let palabras = propias || [], fichas = {};
+  try {
+    ({ palabras: fichas } = await cargarOriginales());
+    if (!propias?.length) palabras = await palabrasDeRV(libro, capitulo, versiculo);
+  } catch {
+    if (!propias?.length) {
+      aviso.textContent = "No se han podido cargar las palabras originales. Comprueba la conexión.";
       aviso.hidden = false;
     }
-    return;
   }
-  $("dlg-palabras").innerHTML = palabras.flatMap(([frase, nums]) => nums.map((n) =>
-    `<li><button type="button" data-strong="${esc(n)}" aria-label="${esc(frase)}, ${esc(numeroHablado(n))}">
-      <span class="frase">${esc(frase)}</span> <span class="num-strong">${esc(n)}</span></button></li>`)).join("");
+  // Mientras se cargaban se ha podido abrir otro versículo
+  if (abierto?.libro !== libro || abierto.capitulo !== capitulo || abierto.versiculo !== versiculo) return;
+  $("dlg-palabras").innerHTML = palabras.flatMap(([frase, nums]) => nums.map((n) => {
+    const suena = fichas[n]?.[1] || numeroHablado(n);
+    return `<li><button type="button" data-strong="${esc(n)}" aria-label="${esc(frase)}: ${esc(suena)}">
+      <span class="frase">${esc(frase)}</span> <span class="num-strong">${esc(suena)}</span></button></li>`;
+  })).join("");
+  caja.hidden = !$("dlg-palabras").innerHTML;
 }
 
 let origenStrong = null;   // el versículo desde el que se fue al diccionario
@@ -798,7 +836,7 @@ async function leerOtrasVersiones(prefijo) {
   for (const { id, nombre } of otras) {
     let texto = "";
     try {
-      const version = id === "rv1909" ? (rv1909 ||= await cargarBiblia()) : await Modulos.leer(id);
+      const version = id === "rv1909" ? (rv1909 ||= await cargarBiblia({ avance: false })) : await Modulos.leer(id);
       texto = textoDe(version, lista);
     } catch {}
     html += `<h4 tabindex="-1">${esc(nombre)}</h4><p>${versalitas(esc(texto || "No está en esta versión."))}</p>`;
@@ -1332,11 +1370,12 @@ function buscarPalabras() {
 }
 
 function pintarBusqueda() {
-  if (resultados && resultados.version !== biblia.id) buscarPalabras();   // se cambió de versión
+  if (resultados && !resultados.palabra && resultados.version !== biblia.id) buscarPalabras();   // se cambió de versión
   const lista = resultados?.lista || [];
   $("resumen-busqueda").textContent = !resultados ? ""
-    : lista.length ? `${mayus(plural(lista.length, "un versículo", "versículos"))} en ${biblia.nombre}.${
+    : lista.length ? `${mayus(plural(lista.length, "un versículo", "versículos"))} ${resultados.palabra ? `con ${resultados.palabra}` : `en ${biblia.nombre}`}.${
       lista.length > cuantos ? ` Se muestran los ${cuantos} primeros.` : ""}`
+      : resultados.palabra ? "No aparece en la Reina-Valera 1909."
       : `No está en ${biblia.nombre}. Prueba con menos palabras.`;
   $("lista-busqueda").innerHTML = htmlGrupos(lista.slice(0, cuantos), porLibro, (x) => htmlElemento(x));
   $("btn-mas-resultados").hidden = lista.length <= cuantos;
@@ -1706,12 +1745,41 @@ const idioma = (t) => /[\u0590-\u05FF]/.test(t) ? "he" : /[\u0370-\u03FF\u1F00-\
 // "G26" -> "griego 26", para que VoiceOver no diga "ge veintiséis"
 const numeroHablado = (c) => /^[HG]\d+$/.test(c) ? `${c[0] === "H" ? "hebreo" : "griego"} ${c.slice(1)}` : c;
 
+// El que viene con la app, hecho a partir de datos/originales.json. Las
+// fichas tienen la misma forma que las de los diccionarios que se añaden.
+const DICCIONARIO_PROPIO = { id: "propio", nombre: "Griego y hebreo en español" };
+const listaDiccionarios = () => [...Modulos.listaDiccionarios(), DICCIONARIO_PROPIO];
+
+async function hacerDiccionarioPropio() {
+  const { palabras } = await cargarOriginales();
+  const entradas = {}, usos = {};
+  for (const [clave, [original, suena, origen, traducciones]] of Object.entries(palabras)) {
+    const ficha = [original, suena];
+    ficha.push(traducciones.length
+      ? `En la Reina-Valera 1909 se traduce por: ${traducciones.map(([t, n]) => `${t}, ${n === 1 ? "una vez" : n + " veces"}`).join("; ")}.`
+      : "No aparece en la Reina-Valera 1909.");
+    if (origen) {
+      const [frase, refs, duda] = origen;
+      const otras = refs.map((r) => {
+        const o = palabras[r];
+        return o ? `${o[1]}${o[3].length ? ` (${o[3][0][0]})` : ""}, ${r}` : r;
+      });
+      ficha.push(`${duda ? `Probablemente, ${frase[0].toLowerCase()}${frase.slice(1)}` : frase}${otras.length ? " " + enumerar(otras) : ""}.`);
+    }
+    entradas[clave] = ficha;
+    usos[clave] = traducciones.map(([t, n]) => [soloPalabras(t), n]);
+  }
+  return { ...DICCIONARIO_PROPIO, entradas, usos };
+}
+
 async function cargarDiccionario() {
-  const lista = Modulos.listaDiccionarios();
-  if (!lista.length) { diccionario = null; return; }
+  const lista = listaDiccionarios();
   const id = lista.some((d) => d.id === dicId) ? dicId : lista[0].id;
   if (diccionario?.id === id) return;
-  diccionario = await Modulos.leer(id);
+  try {
+    diccionario = id === "propio" ? await hacerDiccionarioPropio() : await Modulos.leer(id);
+  } catch { diccionario = null; }
+  if (!diccionario) return;
   dicId = id;
   indiceDic = null;
   almacen.guardar("diccionario", id);
@@ -1727,7 +1795,7 @@ function partesEntrada(parrafos) {
 
 async function pintarDiccionario() {
   await cargarDiccionario();
-  const lista = Modulos.listaDiccionarios();
+  const lista = listaDiccionarios();
   $("dic-vacio").hidden = !!diccionario;
   $("dic-contenido").hidden = !diccionario;
   if (!diccionario) return;
@@ -1769,7 +1837,10 @@ function buscarEnDiccionario(texto) {
   for (const [clave, t, cu] of indiceDic) {
     const exacta = veces(cu, ` ${w} `);
     let p = 0;
-    if (exacta) p = 300 + exacta;
+    // En el propio, antes las que más veces se traducen así
+    const uso = diccionario.usos?.[clave].find(([t]) => t === ` ${w} `);
+    if (uso) p = 1000 + uso[1];
+    else if (exacta) p = 300 + exacta;
     else if (t.includes(` ${w} `)) p = 200;
     else if (t.includes(` ${w}`)) p = 100;
     else if (cu.includes(` ${w}`)) p = 1;
@@ -1823,6 +1894,7 @@ function abrirEntrada(clave, { guardarHistorial = false } = {}) {
   // Los números Strong dentro del texto se convierten en botones
   $("dic-cuerpo").innerHTML = p.cuerpo.map((t) => `<p>${esc(t).replace(/\b([HG])(\d{1,5})\b/g,
     (n) => `<button type="button" class="enlace-strong" data-strong="${n}" aria-label="${numeroHablado(n)}">${n}</button>`)}</p>`).join("");
+  $("btn-dic-usos").hidden = !/^[HG]\d+$/.test(clave);
   $("btn-dic-versiculo").hidden = !origenStrong;
   if (origenStrong) {
     const { libro, capitulo, versiculo } = origenStrong;
@@ -1842,6 +1914,24 @@ $("dic-resultados").addEventListener("click", (e) => {
 $("dic-cuerpo").addEventListener("click", (e) => {
   const c = e.target.closest("[data-strong]")?.dataset.strong;
   if (c) abrirEntrada(c, { guardarHistorial: true });
+});
+// Dónde aparece esta palabra original: se enseña como una búsqueda
+$("btn-dic-usos").addEventListener("click", async () => {
+  const clave = $("dic-entrada").dataset.clave;
+  try {
+    const { versos, palabras } = await cargarOriginales();
+    const patron = new RegExp(`${clave}(?!\\d)`);
+    const lista = [];
+    versos.forEach((caps, l) => caps.forEach((vs, c) => vs.forEach((t, v) => {
+      if (patron.test(t)) lista.push({ l: l + 1, c: c + 1, v: v + 1, m: marcas[claveVersiculo(l + 1, c + 1, v + 1)] || {} });
+    })));
+    resultados = { palabra: palabras[clave]?.[1] || numeroHablado(clave), lista };
+  } catch { avisar("No se han podido cargar los versículos. Comprueba la conexión."); return; }
+  cuantos = POR_PAGINA;
+  $("campo-buscar").value = "";
+  mostrarVista("buscar", false);
+  window.scrollTo(0, 0);
+  $("resumen-busqueda").focus();
 });
 $("btn-dic-versiculo").addEventListener("click", () => {
   const o = origenStrong;
